@@ -1,11 +1,12 @@
 use crate::ffi::*;
-use crate::opt::*;
+use crate::opt::Opt;
 use crate::serialize::datetimelike::NaiveDateTime;
+use crate::serialize::Error;
+use crate::serialize::{Serialize, Serializer};
 use chrono::{DateTime, NaiveDate, NaiveTime, TimeDelta};
 use pyo3::ffi::{PyObject, Py_intptr_t};
 use pyo3::prelude::*;
 use pyo3::types::{PyCapsule, PyList, PyString, PyTuple};
-use serde::ser::{Serialize, SerializeSeq, Serializer};
 use std::os::raw::{c_char, c_int, c_void};
 use std::sync::OnceLock;
 
@@ -189,112 +190,107 @@ struct NumpyArrayData {
 
 impl Serialize for NumpyArrayData {
     #[inline(never)]
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        let mut seq = serializer.serialize_seq(Some(self.len))?;
-        match self.kind {
-            ItemType::BOOL => {
-                let slice: &[u8] =
-                    unsafe { std::slice::from_raw_parts(self.data.cast::<u8>(), self.len) };
-                for &each in slice.iter() {
-                    let value = each == 1;
-                    seq.serialize_element(&value).unwrap();
+    fn serialize(&self, serializer: &mut Serializer<'_, '_>) -> Result<(), Error> {
+        serializer.serialize_seq(self.len, |seq| {
+            match self.kind {
+                ItemType::BOOL => {
+                    let slice: &[u8] =
+                        unsafe { std::slice::from_raw_parts(self.data.cast::<u8>(), self.len) };
+                    for &each in slice.iter() {
+                        let value = each == 1;
+                        seq.serialize_element(&value)?;
+                    }
+                }
+                ItemType::DATETIME64(unit) => {
+                    let slice: &[i64] =
+                        unsafe { std::slice::from_raw_parts(self.data.cast::<i64>(), self.len) };
+                    let convert = unit.converter().map_err(NumpyError::DateTime)?;
+                    for &each in slice.iter() {
+                        let value = convert(each, self.opts).map_err(NumpyError::DateTime)?;
+                        seq.serialize_element(&value)?;
+                    }
+                }
+                ItemType::F16 => {
+                    let slice: &[u16] =
+                        unsafe { std::slice::from_raw_parts(self.data.cast::<u16>(), self.len) };
+                    for &each in slice.iter() {
+                        let value = half::f16::from_bits(each).to_f32();
+                        seq.serialize_element(&value)?;
+                    }
+                }
+                ItemType::F32 => {
+                    let slice: &[f32] =
+                        unsafe { std::slice::from_raw_parts(self.data.cast::<f32>(), self.len) };
+                    for &each in slice.iter() {
+                        seq.serialize_element(&each)?;
+                    }
+                }
+                ItemType::F64 => {
+                    let slice: &[f64] =
+                        unsafe { std::slice::from_raw_parts(self.data.cast::<f64>(), self.len) };
+                    for &each in slice.iter() {
+                        seq.serialize_element(&each)?;
+                    }
+                }
+                ItemType::I8 => {
+                    let slice: &[i8] =
+                        unsafe { std::slice::from_raw_parts(self.data.cast::<i8>(), self.len) };
+                    for &each in slice.iter() {
+                        seq.serialize_element(&each)?;
+                    }
+                }
+                ItemType::I16 => {
+                    let slice: &[i16] =
+                        unsafe { std::slice::from_raw_parts(self.data.cast::<i16>(), self.len) };
+                    for &each in slice.iter() {
+                        seq.serialize_element(&each)?;
+                    }
+                }
+                ItemType::I32 => {
+                    let slice: &[i32] =
+                        unsafe { std::slice::from_raw_parts(self.data.cast::<i32>(), self.len) };
+                    for &each in slice.iter() {
+                        seq.serialize_element(&each)?;
+                    }
+                }
+                ItemType::I64 => {
+                    let slice: &[i64] =
+                        unsafe { std::slice::from_raw_parts(self.data.cast::<i64>(), self.len) };
+                    for &each in slice.iter() {
+                        seq.serialize_element(&each)?;
+                    }
+                }
+                ItemType::U8 => {
+                    let slice: &[u8] =
+                        unsafe { std::slice::from_raw_parts(self.data.cast::<u8>(), self.len) };
+                    for &each in slice.iter() {
+                        seq.serialize_element(&each)?;
+                    }
+                }
+                ItemType::U16 => {
+                    let slice: &[u16] =
+                        unsafe { std::slice::from_raw_parts(self.data.cast::<u16>(), self.len) };
+                    for &each in slice.iter() {
+                        seq.serialize_element(&each)?;
+                    }
+                }
+                ItemType::U32 => {
+                    let slice: &[u32] =
+                        unsafe { std::slice::from_raw_parts(self.data.cast::<u32>(), self.len) };
+                    for &each in slice.iter() {
+                        seq.serialize_element(&each)?;
+                    }
+                }
+                ItemType::U64 => {
+                    let slice: &[u64] =
+                        unsafe { std::slice::from_raw_parts(self.data.cast::<u64>(), self.len) };
+                    for &each in slice.iter() {
+                        seq.serialize_element(&each)?;
+                    }
                 }
             }
-            ItemType::DATETIME64(unit) => {
-                let slice: &[i64] =
-                    unsafe { std::slice::from_raw_parts(self.data.cast::<i64>(), self.len) };
-                let convert = unit
-                    .converter()
-                    .map_err(|err| serde::ser::Error::custom(NumpyError::DateTime(err)))?;
-                for &each in slice.iter() {
-                    let value = convert(each, self.opts)
-                        .map_err(|err| serde::ser::Error::custom(NumpyError::DateTime(err)))?;
-                    seq.serialize_element(&value).unwrap();
-                }
-            }
-            ItemType::F16 => {
-                let slice: &[u16] =
-                    unsafe { std::slice::from_raw_parts(self.data.cast::<u16>(), self.len) };
-                for &each in slice.iter() {
-                    let value = half::f16::from_bits(each).to_f32();
-                    seq.serialize_element(&value).unwrap();
-                }
-            }
-            ItemType::F32 => {
-                let slice: &[f32] =
-                    unsafe { std::slice::from_raw_parts(self.data.cast::<f32>(), self.len) };
-                for &each in slice.iter() {
-                    seq.serialize_element(&each).unwrap();
-                }
-            }
-            ItemType::F64 => {
-                let slice: &[f64] =
-                    unsafe { std::slice::from_raw_parts(self.data.cast::<f64>(), self.len) };
-                for &each in slice.iter() {
-                    seq.serialize_element(&each).unwrap();
-                }
-            }
-            ItemType::I8 => {
-                let slice: &[i8] =
-                    unsafe { std::slice::from_raw_parts(self.data.cast::<i8>(), self.len) };
-                for &each in slice.iter() {
-                    seq.serialize_element(&each).unwrap();
-                }
-            }
-            ItemType::I16 => {
-                let slice: &[i16] =
-                    unsafe { std::slice::from_raw_parts(self.data.cast::<i16>(), self.len) };
-                for &each in slice.iter() {
-                    seq.serialize_element(&each).unwrap();
-                }
-            }
-            ItemType::I32 => {
-                let slice: &[i32] =
-                    unsafe { std::slice::from_raw_parts(self.data.cast::<i32>(), self.len) };
-                for &each in slice.iter() {
-                    seq.serialize_element(&each).unwrap();
-                }
-            }
-            ItemType::I64 => {
-                let slice: &[i64] =
-                    unsafe { std::slice::from_raw_parts(self.data.cast::<i64>(), self.len) };
-                for &each in slice.iter() {
-                    seq.serialize_element(&each).unwrap();
-                }
-            }
-            ItemType::U8 => {
-                let slice: &[u8] =
-                    unsafe { std::slice::from_raw_parts(self.data.cast::<u8>(), self.len) };
-                for &each in slice.iter() {
-                    seq.serialize_element(&each).unwrap();
-                }
-            }
-            ItemType::U16 => {
-                let slice: &[u16] =
-                    unsafe { std::slice::from_raw_parts(self.data.cast::<u16>(), self.len) };
-                for &each in slice.iter() {
-                    seq.serialize_element(&each).unwrap();
-                }
-            }
-            ItemType::U32 => {
-                let slice: &[u32] =
-                    unsafe { std::slice::from_raw_parts(self.data.cast::<u32>(), self.len) };
-                for &each in slice.iter() {
-                    seq.serialize_element(&each).unwrap();
-                }
-            }
-            ItemType::U64 => {
-                let slice: &[u64] =
-                    unsafe { std::slice::from_raw_parts(self.data.cast::<u64>(), self.len) };
-                for &each in slice.iter() {
-                    seq.serialize_element(&each).unwrap();
-                }
-            }
-        }
-        seq.end()
+            Ok(())
+        })
     }
 }
 
@@ -304,18 +300,14 @@ enum NumpyArrayNode {
 }
 
 impl Serialize for NumpyArrayNode {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
+    fn serialize(&self, serializer: &mut Serializer<'_, '_>) -> Result<(), Error> {
         match self {
-            Self::Internal(children) => {
-                let mut seq = serializer.serialize_seq(Some(children.len()))?;
+            Self::Internal(children) => serializer.serialize_seq(children.len(), |seq| {
                 for child in children {
-                    seq.serialize_element(child).unwrap();
+                    seq.serialize_element(child)?;
                 }
-                seq.end()
-            }
+                Ok(())
+            }),
             Self::Leaf(value) => value.serialize(serializer),
         }
     }
@@ -436,10 +428,7 @@ impl<'py> NumpyArray<'py> {
 }
 
 impl Serialize for NumpyArray<'_> {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
+    fn serialize(&self, serializer: &mut Serializer<'_, '_>) -> Result<(), Error> {
         self.root.serialize(serializer)
     }
 }
@@ -744,10 +733,7 @@ macro_rules! define_numpy_type {
         }
 
         impl Serialize for $name<'_, '_> {
-            fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-            where
-                S: Serializer,
-            {
+            fn serialize(&self, serializer: &mut Serializer<'_, '_>) -> Result<(), Error> {
                 let value = unsafe { (*self.obj.as_ptr().cast::<$object_name>()).value };
                 value.serialize(serializer)
             }
@@ -800,17 +786,14 @@ impl<'a, 'py> NumpyDatetime64<'a, 'py> {
 }
 
 impl Serialize for NumpyDatetime64<'_, '_> {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
+    fn serialize(&self, serializer: &mut Serializer<'_, '_>) -> Result<(), Error> {
         let Some(descr) = get_dtype_descr(self.obj, self.state) else {
-            return Err(serde::ser::Error::custom(NumpyError::Malformed));
+            return Err(NumpyError::Malformed.into());
         };
         let unit = NumpyDatetimeUnit::from_str(descr.as_borrowed());
         let value = unsafe { (*self.obj.as_ptr().cast::<NumpyDatetime64Object>()).value };
         unit.datetime(value, self.opts)
-            .map_err(|err| serde::ser::Error::custom(NumpyError::DateTime(err)))?
+            .map_err(NumpyError::DateTime)?
             .serialize(serializer)
     }
 }
@@ -840,10 +823,7 @@ impl<'a, 'py> NumpyFloat16<'a, 'py> {
 }
 
 impl Serialize for NumpyFloat16<'_, '_> {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
+    fn serialize(&self, serializer: &mut Serializer<'_, '_>) -> Result<(), Error> {
         let value = unsafe { (*self.obj.as_ptr().cast::<NumpyFloat16Object>()).value };
         half::f16::from_bits(value).to_f32().serialize(serializer)
     }
