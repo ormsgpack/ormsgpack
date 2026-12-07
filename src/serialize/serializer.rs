@@ -225,16 +225,8 @@ impl<'a, 'py> PyObject<'a, 'py> {
                 ) {
                     Ok(Some(value)) => return value.serialize(serializer),
                     Ok(None) => {}
-                    Err(PyArrayError::Malformed) => {
-                        return Err(serde::ser::Error::custom("numpy array is malformed"))
-                    }
-                    Err(PyArrayError::NotContiguous) | Err(PyArrayError::UnsupportedDataType) => {
-                        if self.context.default.inner.is_none() {
-                            return Err(serde::ser::Error::custom(
-                                "numpy array is not C contiguous; use ndarray.tolist() in default",
-                            ));
-                        }
-                    }
+                    Err(NumpyError::UnsupportedFormat) if self.context.default.inner.is_some() => {}
+                    Err(err) => return Err(serde::ser::Error::custom(err)),
                 }
             }
         }

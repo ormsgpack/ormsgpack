@@ -162,10 +162,22 @@ impl ItemType {
     }
 }
 
-pub enum PyArrayError {
+pub enum NumpyError {
+    DateTime(NumpyDateTimeError),
     Malformed,
-    NotContiguous,
-    UnsupportedDataType,
+    UnsupportedFormat,
+}
+
+impl std::fmt::Display for NumpyError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::DateTime(err) => err.fmt(f),
+            Self::Malformed => f.write_str("numpy object is malformed"),
+            Self::UnsupportedFormat => f.write_str(
+                "numpy array has an unsupported format; use ndarray.tolist() in default",
+            ),
+        }
+    }
 }
 
 struct NumpyArrayData {
@@ -194,9 +206,12 @@ impl Serialize for NumpyArrayData {
             ItemType::DATETIME64(unit) => {
                 let slice: &[i64] =
                     unsafe { std::slice::from_raw_parts(self.data.cast::<i64>(), self.len) };
-                let convert = unit.converter().map_err(serde::ser::Error::custom)?;
+                let convert = unit
+                    .converter()
+                    .map_err(|err| serde::ser::Error::custom(NumpyError::DateTime(err)))?;
                 for &each in slice.iter() {
-                    let value = convert(each, self.opts).map_err(serde::ser::Error::custom)?;
+                    let value = convert(each, self.opts)
+                        .map_err(|err| serde::ser::Error::custom(NumpyError::DateTime(err)))?;
                     seq.serialize_element(&value).unwrap();
                 }
             }
@@ -325,7 +340,7 @@ impl<'py> NumpyArray<'py> {
         types: &NumpyTypes,
         state: &State,
         opts: Opt,
-    ) -> Result<Option<Self>, PyArrayError> {
+    ) -> Result<Option<Self>, NumpyError> {
         if obj.get_type_ptr() == types.ndarray.as_ptr().cast() {
             Self::new(obj.as_borrowed(), state, opts).map(Some)
         } else {
@@ -334,7 +349,7 @@ impl<'py> NumpyArray<'py> {
     }
 
     #[inline(never)]
-    fn new(obj: Borrowed<'_, 'py, PyAny>, state: &State, opts: Opt) -> Result<Self, PyArrayError> {
+    fn new(obj: Borrowed<'_, 'py, PyAny>, state: &State, opts: Opt) -> Result<Self, NumpyError> {
         unsafe {
             let capsule = obj
                 .getattr(state.array_struct_str.bind_borrowed(obj.py()))
@@ -346,17 +361,17 @@ impl<'py> NumpyArray<'py> {
                 .cast::<PyArrayInterface>()
                 .as_ptr();
             if (*array).two != 2 {
-                return Err(PyArrayError::Malformed);
+                return Err(NumpyError::Malformed);
             }
             if (*array).flags & 0x1 != 0x1 {
-                return Err(PyArrayError::NotContiguous);
+                return Err(NumpyError::UnsupportedFormat);
             }
             let num_dimensions = (*array).nd as usize;
             if num_dimensions == 0 {
-                return Err(PyArrayError::UnsupportedDataType);
+                return Err(NumpyError::UnsupportedFormat);
             }
             match ItemType::find(array, obj, state) {
-                None => Err(PyArrayError::UnsupportedDataType),
+                None => Err(NumpyError::UnsupportedFormat),
                 Some(kind) => {
                     let root = if num_dimensions > 1 {
                         let mut position = Vec::with_capacity(num_dimensions);
@@ -434,7 +449,7 @@ impl Serialize for NumpyArray<'_> {
 /// See
 /// https://github.com/numpy/numpy/blob/v1.26.4/numpy/core/include/numpy/ndarraytypes.h#L244-L258
 #[derive(Clone, Copy)]
-enum NumpyDatetimeUnit {
+pub enum NumpyDatetimeUnit {
     NaT,
     Years,
     Months,
@@ -475,7 +490,7 @@ impl std::fmt::Display for NumpyDatetimeUnit {
     }
 }
 
-enum NumpyDateTimeError {
+pub enum NumpyDateTimeError {
     UnsupportedUnit(NumpyDatetimeUnit),
     Unrepresentable { unit: NumpyDatetimeUnit, val: i64 },
     NaT,
@@ -790,12 +805,12 @@ impl Serialize for NumpyDatetime64<'_, '_> {
         S: Serializer,
     {
         let Some(descr) = get_dtype_descr(self.obj, self.state) else {
-            return Err(serde::ser::Error::custom("numpy object is malformed"));
+            return Err(serde::ser::Error::custom(NumpyError::Malformed));
         };
         let unit = NumpyDatetimeUnit::from_str(descr.as_borrowed());
         let value = unsafe { (*self.obj.as_ptr().cast::<NumpyDatetime64Object>()).value };
         unit.datetime(value, self.opts)
-            .map_err(serde::ser::Error::custom)?
+            .map_err(|err| serde::ser::Error::custom(NumpyError::DateTime(err)))?
             .serialize(serializer)
     }
 }
