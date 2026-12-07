@@ -283,22 +283,16 @@ def test_numpy_array_fortran() -> None:
     ) == ormsgpack.packb(array.tolist())
 
 
-def test_numpy_array_non_contiguous_message() -> None:
+def test_numpy_array_non_contiguous() -> None:
     array = numpy.array([[1, 2], [3, 4]], order="F")
     assert array.flags["F_CONTIGUOUS"] is True
-    try:
+    with pytest.raises(ormsgpack.MsgpackEncodeError, match="unsupported format"):
         ormsgpack.packb(array, option=ormsgpack.OPT_SERIALIZE_NUMPY)
-        assert False
-    except TypeError as exc:
-        assert (
-            str(exc)
-            == "numpy array is not C contiguous; use ndarray.tolist() in default"
-        )
 
 
 def test_numpy_array_unsupported_dtype() -> None:
     array = numpy.array([[1, 2], [3, 4]], numpy.csingle)
-    with pytest.raises(ormsgpack.MsgpackEncodeError):
+    with pytest.raises(ormsgpack.MsgpackEncodeError, match="unsupported format"):
         ormsgpack.packb(array, option=ormsgpack.OPT_SERIALIZE_NUMPY)
 
 
@@ -370,7 +364,7 @@ def test_numpy_array_4_stride() -> None:
 def test_numpy_array_dimension_zero() -> None:
     array = numpy.array(0)
     assert array.ndim == 0
-    with pytest.raises(ormsgpack.MsgpackEncodeError):
+    with pytest.raises(ormsgpack.MsgpackEncodeError, match="unsupported format"):
         ormsgpack.packb(array, option=ormsgpack.OPT_SERIALIZE_NUMPY)
 
     array = numpy.empty((0, 4, 2))
