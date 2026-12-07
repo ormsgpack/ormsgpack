@@ -161,10 +161,20 @@ impl ItemType {
     }
 }
 
-pub enum PyArrayError {
+pub enum NumpyArrayError {
     Malformed,
-    NotContiguous,
-    UnsupportedDataType,
+    UnsupportedFormat,
+}
+
+impl std::fmt::Display for NumpyArrayError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Malformed => f.write_str("numpy array is malformed"),
+            Self::UnsupportedFormat => f.write_str(
+                "numpy array has an unsupported format; use ndarray.tolist() in default",
+            ),
+        }
+    }
 }
 
 struct NumpyArrayData {
@@ -324,7 +334,7 @@ impl<'py> NumpyArray<'py> {
         types: &NumpyTypes,
         state: &State,
         opts: Opt,
-    ) -> Result<Option<Self>, PyArrayError> {
+    ) -> Result<Option<Self>, NumpyArrayError> {
         if obj.get_type_ptr() == types.ndarray.as_ptr().cast() {
             Self::new(obj.as_borrowed(), state, opts).map(Some)
         } else {
@@ -333,7 +343,11 @@ impl<'py> NumpyArray<'py> {
     }
 
     #[inline(never)]
-    fn new(obj: Borrowed<'_, 'py, PyAny>, state: &State, opts: Opt) -> Result<Self, PyArrayError> {
+    fn new(
+        obj: Borrowed<'_, 'py, PyAny>,
+        state: &State,
+        opts: Opt,
+    ) -> Result<Self, NumpyArrayError> {
         unsafe {
             let capsule = obj
                 .getattr(state.array_struct_str.bind_borrowed(obj.py()))
@@ -345,17 +359,17 @@ impl<'py> NumpyArray<'py> {
                 .cast::<PyArrayInterface>()
                 .as_ptr();
             if (*array).two != 2 {
-                return Err(PyArrayError::Malformed);
+                return Err(NumpyArrayError::Malformed);
             }
             if (*array).flags & 0x1 != 0x1 {
-                return Err(PyArrayError::NotContiguous);
+                return Err(NumpyArrayError::UnsupportedFormat);
             }
             let num_dimensions = (*array).nd as usize;
             if num_dimensions == 0 {
-                return Err(PyArrayError::UnsupportedDataType);
+                return Err(NumpyArrayError::UnsupportedFormat);
             }
             match ItemType::find(array, obj, state) {
-                None => Err(PyArrayError::UnsupportedDataType),
+                None => Err(NumpyArrayError::UnsupportedFormat),
                 Some(kind) => {
                     let root = if num_dimensions > 1 {
                         let mut position = Vec::with_capacity(num_dimensions);

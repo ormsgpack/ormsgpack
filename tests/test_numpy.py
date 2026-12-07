@@ -276,7 +276,7 @@ def test_numpy_array_d3_f64() -> None:
 def test_numpy_array_fortran() -> None:
     array = numpy.array([[1, 2], [3, 4]], order="F")
     assert array.flags["F_CONTIGUOUS"] is True
-    with pytest.raises(ormsgpack.MsgpackEncodeError):
+    with pytest.raises(ormsgpack.MsgpackEncodeError, match="unsupported format"):
         ormsgpack.packb(array, option=ormsgpack.OPT_SERIALIZE_NUMPY)
     assert ormsgpack.packb(
         array, default=lambda x: x.tolist(), option=ormsgpack.OPT_SERIALIZE_NUMPY
@@ -285,7 +285,7 @@ def test_numpy_array_fortran() -> None:
 
 def test_numpy_array_unsupported_dtype() -> None:
     array = numpy.array([[1, 2], [3, 4]], numpy.csingle)
-    with pytest.raises(ormsgpack.MsgpackEncodeError):
+    with pytest.raises(ormsgpack.MsgpackEncodeError, match="unsupported format"):
         ormsgpack.packb(array, option=ormsgpack.OPT_SERIALIZE_NUMPY)
 
 
@@ -357,7 +357,7 @@ def test_numpy_array_4_stride() -> None:
 def test_numpy_array_dimension_zero() -> None:
     array = numpy.array(0)
     assert array.ndim == 0
-    with pytest.raises(ormsgpack.MsgpackEncodeError):
+    with pytest.raises(ormsgpack.MsgpackEncodeError, match="unsupported format"):
         ormsgpack.packb(array, option=ormsgpack.OPT_SERIALIZE_NUMPY)
 
     array = numpy.empty((0, 4, 2))
