@@ -41,6 +41,7 @@ jobs:
         target:
           - 'x86_64-unknown-linux-gnu'
           - 'aarch64-unknown-linux-gnu'
+          - 'riscv64gc-unknown-linux-gnu'
           - 'universal2-apple-darwin'
           - 'x86_64-pc-windows-msvc'
           - 'aarch64-pc-windows-msvc'
@@ -49,6 +50,8 @@ jobs:
             runs-on: 'ubuntu-latest'
           - target: 'aarch64-unknown-linux-gnu'
             runs-on: 'ubuntu-24.04-arm'
+          - target: 'riscv64gc-unknown-linux-gnu'
+            runs-on: 'ubuntu-24.04-riscv'
           - target: 'universal2-apple-darwin'
             runs-on: 'macos-latest'
           - target: 'x86_64-pc-windows-msvc'
@@ -99,6 +102,7 @@ jobs:
         platform:
           - 'linux/amd64'
           - 'linux/arm64'
+          - 'linux/riscv64'
           - 'linux/arm/v7'
         libc:
           - 'gnu'
@@ -124,6 +128,8 @@ jobs:
             runs-on: 'ubuntu-latest'
           - platform: 'linux/arm64'
             runs-on: 'ubuntu-24.04-arm'
+          - platform: 'linux/riscv64'
+            runs-on: 'ubuntu-24.04-riscv'
           - platform: 'linux/arm/v7'
             uv_no_group: 'dev-extra'
             runs-on: 'ubuntu-24.04-arm'
@@ -132,6 +138,8 @@ jobs:
             libc: 'gnu'
           - platform: 'linux/arm64'
             libc: 'gnu'
+          - platform: 'linux/riscv64'
+            libc: 'musl'
           - platform: 'linux/arm/v7'
             libc: 'musl'
     env:
