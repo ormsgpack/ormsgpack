@@ -19,6 +19,7 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'astral-sh/attest-action@v0.0.7'
         - 'astral-sh/setup-uv@v10.4.0'
+        - 'docker/setup-qemu-action@v4.4.0'
         - 'pyo3/maturin-action@v1.51.0'
 dependencies:
     'actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7':
@@ -76,6 +77,11 @@ dependencies:
         uses:
             - 'actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7'
             - 'actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd'
+    'docker/setup-qemu-action@v4.4.0':
+        ref: 'v4.4.0'
+        commit: 'sha1-99012661954931238ded8c8b007157a8430204e1'
+        owner_id: 5429470
+        repo_id: 288487894
     'pyo3/maturin-action@v1.51.0':
         ref: 'v1.51.0'
         commit: 'sha1-e83996d129638aa358a18fbd1dfb82f0b0fb5d3b'

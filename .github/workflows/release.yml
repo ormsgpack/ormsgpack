@@ -151,6 +151,10 @@ jobs:
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.manylinux }}
           args: --release -i python${{ matrix.python-version }}
+      - if: matrix.platform == 'linux/arm/v7'
+        uses: docker/setup-qemu-action@v4.4.0
+        with:
+          platforms: arm
       - if: matrix.uv_no_group != ''
         run: echo UV_NO_GROUP=${{ matrix.uv_no_group }} >> $GITHUB_ENV
       - run: |
