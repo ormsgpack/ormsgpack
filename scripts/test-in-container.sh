@@ -15,10 +15,7 @@ command=$(cat <<'EOF'
     fi
     curl --proto =https --tlsv1.2 -LsSf "https://astral.sh/uv/$UV_VERSION/install.sh" | sh
     export PATH=$PATH:$HOME/.local/bin
-    uv python install "$UV_PYTHON"
-    uv sync --frozen --no-install-project
-    uv pip install ormsgpack --no-index -f target/wheels
-    uv run --no-sync pytest
+    uvx nox -s test_wheels --error-on-missing-interpreters
 EOF
 )
 
@@ -26,8 +23,8 @@ docker \
     run \
     --rm \
     -e UV_CACHE_DIR=/work/.uv_cache \
-    -e UV_PYTHON \
     -e UV_PYTHON_INSTALL_DIR=/work/.uv_python \
+    -e UV_PYTHON_PREFERENCE=only-managed \
     -e UV_VERSION \
     -v "$workspace":/work \
     -w /work \

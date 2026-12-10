@@ -4,7 +4,12 @@ nox.options.default_venv_backend = "uv"
 nox.options.reuse_existing_virtualenvs = True
 
 PYPROJECT = nox.project.load_toml("pyproject.toml")
-PYTHON_VERSIONS = nox.project.python_versions(PYPROJECT)
+PYTHON_VERSIONS = nox.project.python_versions(PYPROJECT, free_threaded=True)
+
+
+@nox.session(venv_backend="none", default=False)
+def python_versions(_session: nox.Session) -> None:
+    print(" ".join(f"python{version}" for version in PYTHON_VERSIONS))
 
 
 @nox.session(python="3.13")
@@ -30,8 +35,6 @@ def lint(session: nox.Session) -> None:
 @nox.session(
     python=[
         *PYTHON_VERSIONS,
-        "3.14t",
-        "3.15t",
         "graalpy-3.11",
         "graalpy-3.12",
         "graalpy-3.13",
@@ -47,6 +50,20 @@ def test(session: nox.Session) -> None:
         f"--python={session.virtualenv.location}",
         env={"UV_PROJECT_ENVIRONMENT": session.virtualenv.location},
     )
+    session.run("pytest")
+
+
+@nox.session(python=PYTHON_VERSIONS, default=False, download_python="always")
+def test_wheels(session: nox.Session) -> None:
+    session.run_install(
+        "uv",
+        "sync",
+        "--frozen",
+        "--no-install-project",
+        f"--python={session.virtualenv.location}",
+        env={"UV_PROJECT_ENVIRONMENT": session.virtualenv.location},
+    )
+    session.install("--no-index", "--find-links=target/wheels", "ormsgpack")
     session.run("pytest")
 
 
