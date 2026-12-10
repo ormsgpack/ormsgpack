@@ -85,8 +85,8 @@ jobs:
           path: target/wheels
           retention-days: 1
 
-  build-linux:
-    name: Build Linux wheel
+  build-musllinux:
+    name: Build musllinux wheel
     runs-on: ${{ matrix.runs-on }}
     strategy:
       matrix:
@@ -99,41 +99,13 @@ jobs:
         platform:
           - 'linux/amd64'
           - 'linux/arm64'
-          - 'linux/arm/v7'
-        libc:
-          - 'gnu'
-          - 'musl'
         include:
-          - libc: 'gnu'
-            manylinux: 'auto'
-            image: 'debian:trixie-slim'
-          - libc: 'musl'
-            manylinux: 'musllinux_1_2'
-            image: 'alpine:3.23'
           - platform: 'linux/amd64'
-            libc: 'musl'
             target: 'x86_64-unknown-linux-musl'
-          - platform: 'linux/arm64'
-            libc: 'musl'
-            target: 'aarch64-unknown-linux-musl'
-          - platform: 'linux/arm/v7'
-            libc: 'gnu'
-            target: 'armv7-unknown-linux-gnueabihf'
-          - uv_no_group: ''
-          - platform: 'linux/amd64'
             runs-on: 'ubuntu-latest'
           - platform: 'linux/arm64'
+            target: 'aarch64-unknown-linux-musl'
             runs-on: 'ubuntu-24.04-arm'
-          - platform: 'linux/arm/v7'
-            uv_no_group: 'dev-extra'
-            runs-on: 'ubuntu-24.04-arm'
-        exclude:
-          - platform: 'linux/amd64'
-            libc: 'gnu'
-          - platform: 'linux/arm64'
-            libc: 'gnu'
-          - platform: 'linux/arm/v7'
-            libc: 'musl'
     env:
       UV_PYTHON: ${{ matrix.python-version }}
     steps:
@@ -141,13 +113,11 @@ jobs:
       - uses: PyO3/maturin-action@v1.51.0
         with:
           target: ${{ matrix.target }}
-          manylinux: ${{ matrix.manylinux }}
+          manylinux: musllinux_1_2
           args: --release -i python${{ matrix.python-version }}
-      - if: matrix.uv_no_group != ''
-        run: echo UV_NO_GROUP=${{ matrix.uv_no_group }} >> $GITHUB_ENV
       - run: |
           scripts/test-in-container.sh \
-              ${{ matrix.image }} \
+              alpine:3.23 \
               ${{ matrix.platform }} \
               ${{ github.workspace }}
       - uses: actions/upload-artifact@v7.0.2
@@ -180,7 +150,7 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - build
-      - build-linux
+      - build-musllinux
       - build-sdist
     permissions:
       id-token: write

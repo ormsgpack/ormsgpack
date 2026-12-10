@@ -26,7 +26,6 @@ docker \
     run \
     --rm \
     -e UV_CACHE_DIR=/work/.uv_cache \
-    -e UV_NO_GROUP \
     -e UV_PYTHON \
     -e UV_PYTHON_INSTALL_DIR=/work/.uv_python \
     -e UV_VERSION \
