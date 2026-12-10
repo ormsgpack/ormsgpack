@@ -30,14 +30,6 @@ jobs:
     runs-on: ${{ matrix.runs-on }}
     strategy:
       matrix:
-        python-version:
-          - '3.11'
-          - '3.12'
-          - '3.13'
-          - '3.14'
-          - '3.14t'
-          - '3.15'
-          - '3.15t'
         target:
           - 'x86_64-unknown-linux-gnu'
           - 'aarch64-unknown-linux-gnu'
@@ -56,32 +48,32 @@ jobs:
           - target: 'aarch64-pc-windows-msvc'
             runs-on: 'windows-11-arm'
     env:
-      UV_PYTHON: ${{ matrix.python-version }}
       UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           version: ${{ env.UV_VERSION }}
-          python-version: ${{ matrix.python-version }}
           cache-suffix: ${{ github.workflow }}
           prune-cache: true
       - name: Set up Python
+        id: python
         shell: bash
         run: |
-          uv python install
+          python_versions=$(uvx nox -s python_versions)
+          read -r -a versions <<< "$python_versions"
+          uv python install "${versions[@]}"
           uv python dir --bin >> "$GITHUB_PATH"
+          printf 'versions=%s\n' "$python_versions" >> "$GITHUB_OUTPUT"
       - uses: PyO3/maturin-action@v1.51.0
         with:
           target: ${{ matrix.target }}
           manylinux: auto
-          args: --release -i python${{ matrix.python-version }}
-      - run: uv sync --frozen --no-install-project
-      - run: uv pip install ormsgpack --no-index -f target/wheels
-      - run: uv run --no-sync pytest
+          args: --release -i ${{ steps.python.outputs.versions }}
+      - run: uvx nox -s test_wheels --error-on-missing-interpreters
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: ormsgpack-${{ matrix.target }}-${{ matrix.python-version }}
+          name: ormsgpack-${{ matrix.target }}
           path: target/wheels
           retention-days: 1
 
@@ -90,12 +82,6 @@ jobs:
     runs-on: ${{ matrix.runs-on }}
     strategy:
       matrix:
-        python-version:
-          - '3.11'
-          - '3.12'
-          - '3.13'
-          - '3.14'
-          - '3.15'
         platform:
           - 'linux/amd64'
           - 'linux/arm64'
@@ -106,15 +92,23 @@ jobs:
           - platform: 'linux/arm64'
             target: 'aarch64-unknown-linux-musl'
             runs-on: 'ubuntu-24.04-arm'
-    env:
-      UV_PYTHON: ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      - name: Get Python versions
+        id: python
+        shell: bash
+        run: |
+          python_versions=$(uvx nox -s python_versions)
+          printf 'versions=%s\n' "$python_versions" >> "$GITHUB_OUTPUT"
       - uses: PyO3/maturin-action@v1.51.0
         with:
           target: ${{ matrix.target }}
           manylinux: musllinux_1_2
-          args: --release -i python${{ matrix.python-version }}
+          args: --release -i ${{ steps.python.outputs.versions }}
       - run: |
           scripts/test-in-container.sh \
               alpine:3.23 \
@@ -122,7 +116,7 @@ jobs:
               ${{ github.workspace }}
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: ormsgpack-${{ matrix.target }}-${{ matrix.python-version }}
+          name: ormsgpack-${{ matrix.target }}
           path: target/wheels
           retention-days: 1
 
