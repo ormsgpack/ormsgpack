@@ -123,7 +123,7 @@ impl<'a, 'py> PyObject<'a, 'py> {
         }
 
         if self.context.opts & PASSTHROUGH_SUBCLASS == 0 {
-            if let Some(value) = StrSubclass::try_new(obj, self.context.opts) {
+            if let Some(value) = Str::try_new(obj, self.context.opts) {
                 return value.serialize(serializer);
             }
             match Int::try_new(obj) {
@@ -260,7 +260,7 @@ impl Serialize for PyObject<'_, '_> {
     {
         let obj = BorrowedWithType::new(self.obj);
 
-        if let Some(value) = Str::try_new(obj, self.context.opts) {
+        if let Some(value) = Str::try_new_exact(obj, self.context.opts) {
             return value.serialize(serializer);
         }
         if let Some(value) = Bytes::try_new(obj) {
@@ -342,7 +342,7 @@ impl<'a, 'py> DictKey<'a, 'py> {
             return value.serialize(serializer);
         }
 
-        if let Some(value) = StrSubclass::try_new(obj, self.context.opts) {
+        if let Some(value) = Str::try_new(obj, self.context.opts) {
             return value.serialize(serializer);
         }
         match Int::try_new(obj) {
@@ -368,7 +368,7 @@ impl Serialize for DictKey<'_, '_> {
     {
         let obj = BorrowedWithType::new(self.obj);
 
-        if let Some(value) = Str::try_new(obj, self.context.opts) {
+        if let Some(value) = Str::try_new_exact(obj, self.context.opts) {
             return value.serialize(serializer);
         }
         if let Some(value) = Bytes::try_new(obj) {
