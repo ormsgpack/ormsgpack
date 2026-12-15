@@ -1,7 +1,6 @@
 use crate::ffi::*;
 use crate::opt::*;
 use crate::serialize::datetimelike::NaiveDateTime;
-use chrono::{DateTime, NaiveDate, NaiveTime, TimeDelta};
 use pyo3::ffi::{PyObject, Py_intptr_t};
 use pyo3::prelude::*;
 use pyo3::types::{PyCapsule, PyList, PyString, PyTuple};
@@ -540,106 +539,89 @@ impl NumpyDatetimeUnit {
 
     fn datetime_from_years(val: i64, opts: Opt) -> Result<NaiveDateTime, NumpyDateTimeError> {
         Self::check_nat(val)?;
-        let dt = NaiveDate::from_ymd_opt(
-            (val + 1970)
-                .try_into()
-                .map_err(|_| NumpyDateTimeError::Unrepresentable {
-                    unit: Self::Years,
-                    val,
-                })?,
-            1,
-            1,
-        )
-        .ok_or(NumpyDateTimeError::Unrepresentable {
-            unit: Self::Years,
-            val,
-        })?
-        .and_time(NaiveTime::MIN);
+        let date = val
+            .checked_add(1970)
+            .and_then(|year| year.try_into().ok())
+            .and_then(|year| time::Date::from_calendar_date(year, time::Month::January, 1).ok())
+            .ok_or(NumpyDateTimeError::Unrepresentable {
+                unit: Self::Years,
+                val,
+            })?;
+        let dt = time::UtcDateTime::new(date, time::Time::MIDNIGHT);
         Ok(NaiveDateTime { dt, opts })
     }
 
     fn datetime_from_months(val: i64, opts: Opt) -> Result<NaiveDateTime, NumpyDateTimeError> {
         Self::check_nat(val)?;
-        let dt = NaiveDate::from_ymd_opt(
-            (val.div_euclid(12) + 1970).try_into().map_err(|_| {
-                NumpyDateTimeError::Unrepresentable {
-                    unit: Self::Months,
-                    val,
-                }
-            })?,
-            (val.rem_euclid(12) + 1).try_into().map_err(|_| {
-                NumpyDateTimeError::Unrepresentable {
-                    unit: Self::Months,
-                    val,
-                }
-            })?,
-            1,
-        )
-        .ok_or(NumpyDateTimeError::Unrepresentable {
-            unit: Self::Months,
-            val,
-        })?
-        .and_time(NaiveTime::MIN);
+        let month = ((val.rem_euclid(12) + 1) as u8).try_into().unwrap();
+        let date = (val.div_euclid(12) + 1970)
+            .try_into()
+            .ok()
+            .and_then(|year| time::Date::from_calendar_date(year, month, 1).ok())
+            .ok_or(NumpyDateTimeError::Unrepresentable {
+                unit: Self::Months,
+                val,
+            })?;
+        let dt = time::UtcDateTime::new(date, time::Time::MIDNIGHT);
         Ok(NaiveDateTime { dt, opts })
     }
 
     fn datetime_from_weeks(val: i64, opts: Opt) -> Result<NaiveDateTime, NumpyDateTimeError> {
         Self::check_nat(val)?;
-        let dt = TimeDelta::try_weeks(val)
-            .and_then(|delta| DateTime::UNIX_EPOCH.checked_add_signed(delta))
+        let dt = val
+            .checked_mul(time::unit::Second::per_t(time::unit::Week))
+            .and_then(|seconds| time::UtcDateTime::from_unix_timestamp(seconds).ok())
             .ok_or(NumpyDateTimeError::Unrepresentable {
                 unit: Self::Weeks,
                 val,
-            })?
-            .naive_utc();
+            })?;
         Ok(NaiveDateTime { dt, opts })
     }
 
     fn datetime_from_days(val: i64, opts: Opt) -> Result<NaiveDateTime, NumpyDateTimeError> {
         Self::check_nat(val)?;
-        let dt = TimeDelta::try_days(val)
-            .and_then(|delta| DateTime::UNIX_EPOCH.checked_add_signed(delta))
+        let dt = val
+            .checked_mul(time::unit::Second::per_t(time::unit::Day))
+            .and_then(|seconds| time::UtcDateTime::from_unix_timestamp(seconds).ok())
             .ok_or(NumpyDateTimeError::Unrepresentable {
                 unit: Self::Days,
                 val,
-            })?
-            .naive_utc();
+            })?;
         Ok(NaiveDateTime { dt, opts })
     }
 
     fn datetime_from_hours(val: i64, opts: Opt) -> Result<NaiveDateTime, NumpyDateTimeError> {
         Self::check_nat(val)?;
-        let dt = TimeDelta::try_hours(val)
-            .and_then(|delta| DateTime::UNIX_EPOCH.checked_add_signed(delta))
+        let dt = val
+            .checked_mul(time::unit::Second::per_t(time::unit::Hour))
+            .and_then(|seconds| time::UtcDateTime::from_unix_timestamp(seconds).ok())
             .ok_or(NumpyDateTimeError::Unrepresentable {
                 unit: Self::Hours,
                 val,
-            })?
-            .naive_utc();
+            })?;
         Ok(NaiveDateTime { dt, opts })
     }
 
     fn datetime_from_minutes(val: i64, opts: Opt) -> Result<NaiveDateTime, NumpyDateTimeError> {
         Self::check_nat(val)?;
-        let dt = TimeDelta::try_minutes(val)
-            .and_then(|delta| DateTime::UNIX_EPOCH.checked_add_signed(delta))
+        let dt = val
+            .checked_mul(time::unit::Second::per_t(time::unit::Minute))
+            .and_then(|seconds| time::UtcDateTime::from_unix_timestamp(seconds).ok())
             .ok_or(NumpyDateTimeError::Unrepresentable {
                 unit: Self::Minutes,
                 val,
-            })?
-            .naive_utc();
+            })?;
         Ok(NaiveDateTime { dt, opts })
     }
 
     fn datetime_from_seconds(val: i64, opts: Opt) -> Result<NaiveDateTime, NumpyDateTimeError> {
         Self::check_nat(val)?;
-        let dt = TimeDelta::try_seconds(val)
-            .and_then(|delta| DateTime::UNIX_EPOCH.checked_add_signed(delta))
-            .ok_or(NumpyDateTimeError::Unrepresentable {
+        let dt = time::UtcDateTime::from_unix_timestamp(val).map_err(|_| {
+            NumpyDateTimeError::Unrepresentable {
                 unit: Self::Seconds,
                 val,
-            })?
-            .naive_utc();
+            }
+        })?;
         Ok(NaiveDateTime { dt, opts })
     }
 
@@ -648,13 +630,12 @@ impl NumpyDatetimeUnit {
         opts: Opt,
     ) -> Result<NaiveDateTime, NumpyDateTimeError> {
         Self::check_nat(val)?;
-        let dt = TimeDelta::try_milliseconds(val)
-            .and_then(|delta| DateTime::UNIX_EPOCH.checked_add_signed(delta))
-            .ok_or(NumpyDateTimeError::Unrepresentable {
+        let dt = time::Timestamp::from_milliseconds(val)
+            .map(time::Timestamp::to_utc)
+            .map_err(|_| NumpyDateTimeError::Unrepresentable {
                 unit: Self::Milliseconds,
                 val,
-            })?
-            .naive_utc();
+            })?;
         Ok(NaiveDateTime { dt, opts })
     }
 
@@ -663,25 +644,23 @@ impl NumpyDatetimeUnit {
         opts: Opt,
     ) -> Result<NaiveDateTime, NumpyDateTimeError> {
         Self::check_nat(val)?;
-        let dt = DateTime::UNIX_EPOCH
-            .checked_add_signed(TimeDelta::microseconds(val))
-            .ok_or(NumpyDateTimeError::Unrepresentable {
+        let dt = time::Timestamp::from_microseconds(val.into())
+            .map(time::Timestamp::to_utc)
+            .map_err(|_| NumpyDateTimeError::Unrepresentable {
                 unit: Self::Microseconds,
                 val,
-            })?
-            .naive_utc();
+            })?;
         Ok(NaiveDateTime { dt, opts })
     }
 
     fn datetime_from_nanoseconds(val: i64, opts: Opt) -> Result<NaiveDateTime, NumpyDateTimeError> {
         Self::check_nat(val)?;
-        let dt = DateTime::UNIX_EPOCH
-            .checked_add_signed(TimeDelta::nanoseconds(val))
-            .ok_or(NumpyDateTimeError::Unrepresentable {
+        let dt = time::Timestamp::from_nanoseconds(val.into())
+            .map(time::Timestamp::to_utc)
+            .map_err(|_| NumpyDateTimeError::Unrepresentable {
                 unit: Self::Nanoseconds,
                 val,
-            })?
-            .naive_utc();
+            })?;
         Ok(NaiveDateTime { dt, opts })
     }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 
 use crate::ffi::{cast_into_exact, hasattr, BorrowedWithType};
+use crate::msgpack;
 use crate::opt::*;
 use crate::serialize::datetimelike::{DateLike, DateTimeLike, TimeLike};
 use pyo3::prelude::*;
@@ -220,6 +221,24 @@ impl<'a, 'py> DateTime<'a, 'py> {
             opts: opts,
         }))
     }
+
+    fn to_offset_datetime(&self) -> time::OffsetDateTime {
+        let date = time::Date::from_calendar_date(
+            self.obj.get_year(),
+            self.obj.get_month().try_into().unwrap(),
+            self.obj.get_day(),
+        )
+        .unwrap();
+        let time = time::Time::from_hms_micro(
+            self.obj.get_hour(),
+            self.obj.get_minute(),
+            self.obj.get_second(),
+            self.obj.get_microsecond(),
+        )
+        .unwrap();
+        let offset = time::UtcOffset::from_whole_seconds(self.offset.unwrap_or_default()).unwrap();
+        time::OffsetDateTime::new_in_offset(date, time, offset)
+    }
 }
 
 impl DateLike for DateTime<'_, '_> {
@@ -258,24 +277,6 @@ impl DateTimeLike for DateTime<'_, '_> {
     fn offset(&self) -> Option<i32> {
         self.offset
     }
-
-    fn to_utc_datetime(&self) -> chrono::DateTime<chrono::Utc> {
-        let offset = chrono::FixedOffset::east_opt(self.offset.unwrap_or_default()).unwrap();
-        chrono::NaiveDateTime::new(
-            chrono::NaiveDate::from_ymd_opt(self.year(), self.month() as u32, self.day() as u32)
-                .unwrap(),
-            chrono::NaiveTime::from_hms_micro_opt(
-                self.hour() as u32,
-                self.minute() as u32,
-                self.second() as u32,
-                self.microsecond() as u32,
-            )
-            .unwrap(),
-        )
-        .and_local_timezone(offset)
-        .unwrap()
-        .into()
-    }
 }
 
 impl Serialize for DateTime<'_, '_> {
@@ -288,7 +289,7 @@ impl Serialize for DateTime<'_, '_> {
         if self.opts & DATETIME_AS_TIMESTAMP_EXT != 0
             && (self.offset().is_some() || self.opts & NAIVE_UTC != 0)
         {
-            DateTimeLike::write_timestamp(self, &mut cursor).unwrap();
+            msgpack::write_timestamp(&mut cursor, self.to_offset_datetime()).unwrap();
             let len = cursor.position() as usize;
             let timestamp = &cursor.get_ref()[0..len];
             serializer.serialize_newtype_variant("", 128, "", Bytes::new(timestamp))

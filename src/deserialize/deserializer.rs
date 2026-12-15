@@ -7,7 +7,6 @@ use crate::io::Read;
 use crate::msgpack::{read_timestamp, Marker};
 use crate::opt::*;
 use crate::util::unlikely;
-use chrono::{Datelike, Timelike};
 use pyo3::prelude::*;
 use pyo3::types::{
     PyBool, PyByteArray, PyBytes, PyDateTime, PyDict, PyFloat, PyInt, PyList, PyMemoryView, PyNone,
@@ -160,11 +159,11 @@ where
             self.py,
             datetime.year(),
             datetime.month() as u8,
-            datetime.day() as u8,
-            datetime.hour() as u8,
-            datetime.minute() as u8,
-            datetime.second() as u8,
-            datetime.nanosecond() / 1000,
+            datetime.day(),
+            datetime.hour(),
+            datetime.minute(),
+            datetime.second(),
+            datetime.microsecond(),
             Some(&utc),
         )
         .map_err(|_| Error::Internal)
