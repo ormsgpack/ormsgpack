@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 
-use crate::msgpack;
 use crate::opt::*;
-use chrono::{Datelike, Timelike};
 use serde::ser::{Serialize, Serializer};
 
 fn write_integer<W>(writer: &mut W, value: i32, width: usize) -> Result<(), std::io::Error>
@@ -65,7 +63,6 @@ pub trait TimeLike {
 
 pub trait DateTimeLike: DateLike + TimeLike {
     fn offset(&self) -> Option<i32>;
-    fn to_utc_datetime(&self) -> chrono::DateTime<chrono::Utc>;
 
     fn write_rfc3339<W>(&self, writer: &mut W, opts: Opt) -> Result<(), std::io::Error>
     where
@@ -100,17 +97,10 @@ pub trait DateTimeLike: DateLike + TimeLike {
         }
         Ok(())
     }
-
-    fn write_timestamp<W>(&self, writer: &mut W) -> Result<(), std::io::Error>
-    where
-        W: std::io::Write,
-    {
-        msgpack::write_timestamp(writer, self.to_utc_datetime())
-    }
 }
 
 pub struct NaiveDateTime {
-    pub dt: chrono::NaiveDateTime,
+    pub dt: time::UtcDateTime,
     pub opts: Opt,
 }
 
@@ -142,17 +132,13 @@ impl TimeLike for NaiveDateTime {
     }
 
     fn microsecond(&self) -> i32 {
-        (self.dt.nanosecond() / 1_000) as i32
+        self.dt.microsecond() as i32
     }
 }
 
 impl DateTimeLike for NaiveDateTime {
     fn offset(&self) -> Option<i32> {
         None
-    }
-
-    fn to_utc_datetime(&self) -> chrono::DateTime<chrono::Utc> {
-        self.dt.and_utc()
     }
 }
 

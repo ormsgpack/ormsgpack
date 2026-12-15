@@ -39,10 +39,7 @@ where
     }
 }
 
-pub fn read_timestamp<R>(
-    reader: &mut R,
-    len: u32,
-) -> Result<chrono::DateTime<chrono::Utc>, std::io::Error>
+pub fn read_timestamp<R>(reader: &mut R, len: u32) -> Result<time::OffsetDateTime, std::io::Error>
 where
     R: Read,
 {
@@ -62,21 +59,20 @@ where
         }
         _ => return Err(std::io::Error::from(std::io::ErrorKind::InvalidInput)),
     };
-    match chrono::DateTime::<chrono::Utc>::from_timestamp(seconds, nanoseconds) {
-        Some(value) => Ok(value),
-        None => Err(std::io::Error::from(std::io::ErrorKind::InvalidInput)),
-    }
+    time::Timestamp::new(seconds, nanoseconds)
+        .map(|timestamp| timestamp.to_offset(time::UtcOffset::UTC))
+        .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))
 }
 
 pub fn write_timestamp<W>(
     writer: &mut W,
-    datetime: chrono::DateTime<chrono::Utc>,
+    datetime: time::OffsetDateTime,
 ) -> Result<(), std::io::Error>
 where
     W: std::io::Write,
 {
-    let seconds = datetime.timestamp();
-    let nanoseconds = datetime.timestamp_subsec_nanos();
+    let seconds = datetime.unix_timestamp();
+    let nanoseconds = datetime.nanosecond();
     if seconds >> 34 == 0 {
         let value = (i64::from(nanoseconds) << 34) | seconds;
         if value <= 4294967295 {
