@@ -158,6 +158,6 @@ jobs:
           enable-cache: false
       - run: uv publish --dry-run
       - if: startsWith(github.ref, 'refs/tags/')
-        uses: astral-sh/attest-action@v0.0.7
+        uses: astral-sh/attest-action@v0.0.8
       - if: startsWith(github.ref, 'refs/tags/')
         run: uv publish
