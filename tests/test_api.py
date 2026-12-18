@@ -112,6 +112,26 @@ def test_invalid_data(value: bytes) -> None:
 
 
 @pytest.mark.parametrize(
+    "value",
+    (
+        b"\x01\x02",
+        b"\xc0\x00",
+        b"\x90\x90",
+        b"\x80\xc1",
+        msgpack.packb([1, 2, 3]) + b"\x00",
+        msgpack.packb({"a": 1}) + msgpack.packb({"b": 2}),
+    ),
+)
+def test_trailing_data(value: bytes) -> None:
+    for obj in (value, bytearray(value), memoryview(value)):
+        with pytest.raises(ormsgpack.MsgpackDecodeError):
+            ormsgpack.unpackb(obj)
+
+    with pytest.raises(ValueError):
+        ormsgpack.Fragment(value)
+
+
+@pytest.mark.parametrize(
     "obj, option",
     (
         pytest.param([1000, 2000], 0, id="list"),
