@@ -665,3 +665,17 @@ def test_numpy_datetime64_nat(unit: str) -> None:
 
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(numpy.array([value]), option=ormsgpack.OPT_SERIALIZE_NUMPY)
+
+
+@pytest.mark.parametrize("year", ("-1", "10000"))
+def test_numpy_datetime64_year_out_of_range(year: str) -> None:
+    value = numpy.datetime64(year)
+
+    with pytest.raises(ormsgpack.MsgpackEncodeError):
+        ormsgpack.packb(value, option=ormsgpack.OPT_SERIALIZE_NUMPY)
+
+    with pytest.raises(ormsgpack.MsgpackEncodeError):
+        ormsgpack.packb(numpy.array([value]), option=ormsgpack.OPT_SERIALIZE_NUMPY)
+
+    with pytest.raises(ormsgpack.MsgpackEncodeError):
+        ormsgpack.packb(numpy.array([[value]]), option=ormsgpack.OPT_SERIALIZE_NUMPY)

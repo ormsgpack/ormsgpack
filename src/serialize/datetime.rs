@@ -57,12 +57,12 @@ impl DateLike for Date<'_, '_> {
         self.obj.get_year()
     }
 
-    fn month(&self) -> i32 {
-        self.obj.get_month().into()
+    fn month(&self) -> u8 {
+        self.obj.get_month()
     }
 
-    fn day(&self) -> i32 {
-        self.obj.get_day().into()
+    fn day(&self) -> u8 {
+        self.obj.get_day()
     }
 }
 
@@ -119,20 +119,20 @@ impl<'a, 'py> Time<'a, 'py> {
 }
 
 impl TimeLike for Time<'_, '_> {
-    fn hour(&self) -> i32 {
-        self.obj.get_hour().into()
+    fn hour(&self) -> u8 {
+        self.obj.get_hour()
     }
 
-    fn minute(&self) -> i32 {
-        self.obj.get_minute().into()
+    fn minute(&self) -> u8 {
+        self.obj.get_minute()
     }
 
-    fn second(&self) -> i32 {
-        self.obj.get_second().into()
+    fn second(&self) -> u8 {
+        self.obj.get_second()
     }
 
-    fn microsecond(&self) -> i32 {
-        self.obj.get_microsecond() as i32
+    fn microsecond(&self) -> u32 {
+        self.obj.get_microsecond()
     }
 }
 
@@ -246,30 +246,30 @@ impl DateLike for DateTime<'_, '_> {
         self.obj.get_year()
     }
 
-    fn month(&self) -> i32 {
-        self.obj.get_month().into()
+    fn month(&self) -> u8 {
+        self.obj.get_month()
     }
 
-    fn day(&self) -> i32 {
-        self.obj.get_day().into()
+    fn day(&self) -> u8 {
+        self.obj.get_day()
     }
 }
 
 impl TimeLike for DateTime<'_, '_> {
-    fn hour(&self) -> i32 {
-        self.obj.get_hour().into()
+    fn hour(&self) -> u8 {
+        self.obj.get_hour()
     }
 
-    fn minute(&self) -> i32 {
-        self.obj.get_minute().into()
+    fn minute(&self) -> u8 {
+        self.obj.get_minute()
     }
 
-    fn second(&self) -> i32 {
-        self.obj.get_second().into()
+    fn second(&self) -> u8 {
+        self.obj.get_second()
     }
 
-    fn microsecond(&self) -> i32 {
-        self.obj.get_microsecond() as i32
+    fn microsecond(&self) -> u32 {
+        self.obj.get_microsecond()
     }
 }
 
@@ -294,7 +294,8 @@ impl Serialize for DateTime<'_, '_> {
             let timestamp = &cursor.get_ref()[0..len];
             serializer.serialize_newtype_variant("", 128, "", Bytes::new(timestamp))
         } else {
-            DateTimeLike::write_rfc3339(self, &mut cursor, self.opts).unwrap();
+            DateTimeLike::write_rfc3339(self, &mut cursor, self.opts)
+                .map_err(serde::ser::Error::custom)?;
             let len = cursor.position() as usize;
             let value = unsafe { std::str::from_utf8_unchecked(&cursor.get_ref()[0..len]) };
             serializer.serialize_str(value)
