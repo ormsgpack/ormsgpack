@@ -196,7 +196,7 @@ impl Serialize for NumpyArrayData {
                 let convert = unit.converter().map_err(serde::ser::Error::custom)?;
                 for &each in slice.iter() {
                     let value = convert(each, self.opts).map_err(serde::ser::Error::custom)?;
-                    seq.serialize_element(&value).unwrap();
+                    seq.serialize_element(&value)?;
                 }
             }
             ItemType::F16 => {
@@ -296,7 +296,7 @@ impl Serialize for NumpyArrayNode {
             Self::Internal(children) => {
                 let mut seq = serializer.serialize_seq(Some(children.len()))?;
                 for child in children {
-                    seq.serialize_element(child).unwrap();
+                    seq.serialize_element(child)?;
                 }
                 seq.end()
             }
