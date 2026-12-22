@@ -173,12 +173,60 @@ def test_truncated_array(value: bytes, option: int) -> None:
     assert peak < 16_000
 
 
-def test_unpackb_recursion() -> None:
-    """
-    unpackb() recursion limit
-    """
-    with pytest.raises(ormsgpack.MsgpackDecodeError):
-        ormsgpack.unpackb(b"\x91" * (1024 * 1024))
+@pytest.mark.parametrize(
+    "wrap, wrap_outer",
+    (
+        pytest.param(lambda v: [v], None, id="list"),
+        pytest.param(lambda v: {"k": v}, None, id="dict"),
+        pytest.param(lambda v: (v,), lambda v: {v: None}, id="dict-key"),
+    ),
+)
+def test_packb_recursion_limit(
+    wrap: Callable[[object], object],
+    wrap_outer: Callable[[object], object] | None,
+) -> None:
+    if wrap_outer is None:
+        wrap_outer = wrap
+    option = ormsgpack.OPT_NON_STR_KEYS
+    value = None
+    for _ in range(254):
+        value = wrap(value)
+
+    ormsgpack.packb(wrap_outer(value), option=option)
+
+    with pytest.raises(
+        ormsgpack.MsgpackEncodeError, match=r"^Recursion limit reached$"
+    ):
+        ormsgpack.packb(wrap_outer(wrap(value)), option=option)
+
+
+@pytest.mark.parametrize(
+    "wrap, wrap_outer",
+    (
+        pytest.param(lambda v: b"\x91" + v, None, id="list"),
+        pytest.param(lambda v: b"\x81\xa1k" + v, None, id="dict"),
+        pytest.param(
+            lambda v: b"\x91" + v, lambda v: b"\x81" + v + b"\xc0", id="dict-key"
+        ),
+    ),
+)
+def test_unpackb_recursion_limit(
+    wrap: Callable[[bytes], bytes],
+    wrap_outer: Callable[[bytes], bytes] | None,
+) -> None:
+    if wrap_outer is None:
+        wrap_outer = wrap
+    option = ormsgpack.OPT_NON_STR_KEYS
+    value = b"\xc0"
+    for _ in range(1021):
+        value = wrap(value)
+
+    ormsgpack.unpackb(wrap_outer(value), option=option)
+
+    with pytest.raises(
+        ormsgpack.MsgpackDecodeError, match=r"^Recursion limit reached$"
+    ):
+        ormsgpack.unpackb(wrap_outer(wrap(value)), option=option)
 
 
 def test_version() -> None:
