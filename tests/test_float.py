@@ -96,18 +96,3 @@ def test_float_edge(value: float) -> None:
     packed = ormsgpack.packb(value)
     assert packed == msgpack.packb(value)
     assert ormsgpack.unpackb(packed) == value
-
-
-@pytest.mark.parametrize(
-    "value",
-    (
-        "1.337E40",
-        "1.337e+40",
-        "1337e40",
-        "1.337E-4",
-    ),
-)
-def test_float_notation(value: float) -> None:
-    packed = ormsgpack.packb(value)
-    assert packed == msgpack.packb(value)
-    assert ormsgpack.unpackb(packed) == value

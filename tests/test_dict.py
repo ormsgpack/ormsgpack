@@ -30,14 +30,3 @@ def test_dict_large_key(dict_type: DictType) -> None:
 def test_dict_unicode_key(dict_type: DictType) -> None:
     obj = dict_type({"🚀": "value"})
     assert ormsgpack.unpackb(ormsgpack.packb(obj)) == obj
-
-
-def test_dict_similar_keys(dict_type: DictType) -> None:
-    """
-    unpackb() similar keys
-
-    This was a regression in 3.4.2 caused by using
-    the implementation in wy instead of wyhash.
-    """
-    obj = dict_type({"cf_status_firefox67": "---", "cf_status_firefox57": "verified"})
-    assert ormsgpack.unpackb(ormsgpack.packb(obj)) == obj

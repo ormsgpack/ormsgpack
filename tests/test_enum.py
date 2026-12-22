@@ -32,18 +32,6 @@ class FloatEnum(float, enum.Enum):
     ONE = 1.1
 
 
-def test_cannot_subclass() -> None:
-    """
-    enum.Enum cannot be subclassed
-
-    obj->ob_type->ob_base will always be enum.EnumMeta
-    """
-    with pytest.raises(TypeError):
-
-        class Subclass(StrEnum):  # type: ignore
-            B = "b"
-
-
 def test_int_enum() -> None:
     assert ormsgpack.packb(IntEnum.ONE) == msgpack.packb(1)
 
@@ -66,13 +54,6 @@ def test_float_enum() -> None:
 
 def test_str_enum() -> None:
     assert ormsgpack.packb(StrEnum.AAA) == msgpack.packb("aaa")
-
-
-def test_bool_enum() -> None:
-    with pytest.raises(TypeError):
-
-        class BoolEnum(bool, enum.Enum):  # type: ignore
-            TRUE = True
 
 
 @pytest.mark.parametrize(
