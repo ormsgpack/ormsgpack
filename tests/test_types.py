@@ -38,203 +38,232 @@ def default(obj: object) -> object:
     raise TypeError
 
 
+@dataclass(frozen=True)
+class TypeCase:
+    value: object
+    converted_value: object
+    option: int = 0
+
+
 TYPE_PARAMS = (
     pytest.param(
-        None,
-        None,
-        0,
+        TypeCase(
+            None,
+            None,
+        ),
         id="None",
     ),
     pytest.param(
-        True,
-        True,
-        0,
+        TypeCase(
+            True,
+            True,
+        ),
         id="bool",
     ),
     pytest.param(
-        1.1,
-        1.1,
-        0,
+        TypeCase(
+            1.1,
+            1.1,
+        ),
         id="float",
     ),
     pytest.param(
-        1,
-        1,
-        0,
+        TypeCase(
+            1,
+            1,
+        ),
         id="int",
     ),
     pytest.param(
-        b"a",
-        b"a",
-        0,
+        TypeCase(
+            b"a",
+            b"a",
+        ),
         id="bytes",
     ),
     pytest.param(
-        memoryview(b"a"),
-        b"a",
-        0,
+        TypeCase(
+            memoryview(b"a"),
+            b"a",
+        ),
         id="memoryview",
     ),
     pytest.param(
-        bytearray(b"a"),
-        b"a",
-        0,
+        TypeCase(
+            bytearray(b"a"),
+            b"a",
+        ),
         id="bytearray",
     ),
     pytest.param(
-        "a",
-        "a",
-        0,
+        TypeCase(
+            "a",
+            "a",
+        ),
         id="str",
     ),
     pytest.param(
-        StrSubclass("a"),
-        "a",
-        0,
+        TypeCase(
+            StrSubclass("a"),
+            "a",
+        ),
         id="str subclass",
     ),
     *(
         pytest.param(
-            dict_type({"a": "b"}),
-            {"a": "b"},
-            0,
+            TypeCase(
+                dict_type({"a": "b"}),
+                {"a": "b"},
+            ),
             id=dict_type.__name__,
         )
         for dict_type in DICT_TYPE_PARAMS
     ),
     pytest.param(
-        [1, 2],
-        [1, 2],
-        0,
+        TypeCase(
+            [1, 2],
+            [1, 2],
+        ),
         id="list",
     ),
     pytest.param(
-        (1, 2),
-        [1, 2],
-        0,
+        TypeCase(
+            (1, 2),
+            [1, 2],
+        ),
         id="tuple",
     ),
     pytest.param(
-        Dataclass("a"),
-        {"a": "a"},
-        0,
+        TypeCase(
+            Dataclass("a"),
+            {"a": "a"},
+        ),
         id="dataclass",
     ),
     pytest.param(
-        datetime.datetime(2000, 1, 1, 2, 3, 4, 123),
-        "2000-01-01T02:03:04.000123",
-        0,
+        TypeCase(
+            datetime.datetime(2000, 1, 1, 2, 3, 4, 123),
+            "2000-01-01T02:03:04.000123",
+        ),
         id="datetime",
     ),
     pytest.param(
-        datetime.datetime(2000, 1, 1, 2, 3, 4, 123),
-        "2000-01-01T02:03:04",
-        ormsgpack.OPT_OMIT_MICROSECONDS,
+        TypeCase(
+            datetime.datetime(2000, 1, 1, 2, 3, 4, 123),
+            "2000-01-01T02:03:04",
+            option=ormsgpack.OPT_OMIT_MICROSECONDS,
+        ),
         id="datetime options",
     ),
     pytest.param(
-        datetime.date(2000, 1, 1),
-        "2000-01-01",
-        0,
+        TypeCase(
+            datetime.date(2000, 1, 1),
+            "2000-01-01",
+        ),
         id="date",
     ),
     pytest.param(
-        datetime.time(2, 3, 4, 123),
-        "02:03:04.000123",
-        0,
+        TypeCase(
+            datetime.time(2, 3, 4, 123),
+            "02:03:04.000123",
+        ),
         id="time",
     ),
     pytest.param(
-        Enum.A,
-        "a",
-        0,
+        TypeCase(
+            Enum.A,
+            "a",
+        ),
         id="enum",
     ),
     pytest.param(
-        Model(a="a"),
-        {"a": "a"},
-        ormsgpack.OPT_SERIALIZE_PYDANTIC,
+        TypeCase(
+            Model(a="a"),
+            {"a": "a"},
+            option=ormsgpack.OPT_SERIALIZE_PYDANTIC,
+        ),
         id="pydantic",
     ),
     pytest.param(
-        uuid.UUID("00000000-0000-0000-0000-000000000000"),
-        "00000000-0000-0000-0000-000000000000",
-        0,
+        TypeCase(
+            uuid.UUID("00000000-0000-0000-0000-000000000000"),
+            "00000000-0000-0000-0000-000000000000",
+        ),
         id="uuid",
     ),
     pytest.param(
-        ormsgpack.Fragment(ormsgpack.packb(None)),
-        None,
-        0,
+        TypeCase(
+            ormsgpack.Fragment(ormsgpack.packb(None)),
+            None,
+        ),
         id="fragment",
     ),
     pytest.param(
-        {1, 2},
-        "{1, 2}",
-        0,
+        TypeCase(
+            {1, 2},
+            "{1, 2}",
+        ),
         id="unknown",
     ),
 )
 
 
-@pytest.mark.parametrize(("value", "converted_value", "option"), TYPE_PARAMS)
-def test_dataclass(value: object, converted_value: object, option: int) -> None:
-    dataclass_type = make_dataclass("TestDataclass", [("a", type(value))])
-    obj = dataclass_type(value)
-    converted_obj = {"a": converted_value}
+@pytest.mark.parametrize("case", TYPE_PARAMS)
+def test_dataclass(case: TypeCase) -> None:
+    dataclass_type = make_dataclass("TestDataclass", [("a", type(case.value))])
+    obj = dataclass_type(case.value)
+    converted_obj = {"a": case.converted_value}
 
-    packed = ormsgpack.packb(obj, default=default, option=option)
+    packed = ormsgpack.packb(obj, default=default, option=case.option)
     assert packed == msgpack.packb(converted_obj)
     assert ormsgpack.unpackb(packed) == converted_obj
 
 
-@pytest.mark.parametrize(("value", "converted_value", "option"), TYPE_PARAMS)
-def test_dict(
-    dict_type: DictType, value: object, converted_value: object, option: int
-) -> None:
-    obj = dict_type({"a": value})
-    converted_obj = {"a": converted_value}
+@pytest.mark.parametrize("case", TYPE_PARAMS)
+def test_dict(dict_type: DictType, case: TypeCase) -> None:
+    obj = dict_type({"a": case.value})
+    converted_obj = {"a": case.converted_value}
 
-    packed = ormsgpack.packb(obj, default=default, option=option)
+    packed = ormsgpack.packb(obj, default=default, option=case.option)
     assert packed == msgpack.packb(converted_obj)
     assert ormsgpack.unpackb(packed) == converted_obj
 
 
-@pytest.mark.parametrize(("value", "converted_value", "option"), TYPE_PARAMS)
-def test_enum(value: object, converted_value: object, option: int) -> None:
+@pytest.mark.parametrize("case", TYPE_PARAMS)
+def test_enum(case: TypeCase) -> None:
     class TestEnum(enum.Enum):
-        A = value
+        A = case.value
 
     obj = TestEnum.A
-    converted_obj = converted_value
+    converted_obj = case.converted_value
 
-    packed = ormsgpack.packb(obj, default=default, option=option)
+    packed = ormsgpack.packb(obj, default=default, option=case.option)
     assert packed == msgpack.packb(converted_obj)
     assert ormsgpack.unpackb(packed) == converted_obj
 
 
-@pytest.mark.parametrize(("value", "converted_value", "option"), TYPE_PARAMS)
-def test_list(value: object, converted_value: object, option: int) -> None:
-    obj = [value]
-    converted_obj = [converted_value]
+@pytest.mark.parametrize("case", TYPE_PARAMS)
+def test_list(case: TypeCase) -> None:
+    obj = [case.value]
+    converted_obj = [case.converted_value]
 
-    packed = ormsgpack.packb(obj, default=default, option=option)
+    packed = ormsgpack.packb(obj, default=default, option=case.option)
     assert packed == msgpack.packb(converted_obj)
     assert ormsgpack.unpackb(packed) == converted_obj
 
 
-@pytest.mark.parametrize(("value", "converted_value", "option"), TYPE_PARAMS)
-def test_tuple(value: object, converted_value: object, option: int) -> None:
-    obj = (value,)
-    converted_obj = [converted_value]
+@pytest.mark.parametrize("case", TYPE_PARAMS)
+def test_tuple(case: TypeCase) -> None:
+    obj = (case.value,)
+    converted_obj = [case.converted_value]
 
-    packed = ormsgpack.packb(obj, default=default, option=option)
+    packed = ormsgpack.packb(obj, default=default, option=case.option)
     assert packed == msgpack.packb(converted_obj)
     assert ormsgpack.unpackb(packed) == converted_obj
 
 
 @pytest.mark.parametrize(
-    ("value", "converted_value", "option"),
+    "case",
     [
         param
         for param in TYPE_PARAMS
@@ -247,35 +276,35 @@ def test_tuple(value: object, converted_value: object, option: int) -> None:
         }
     ],
 )
-def test_pydantic(value: object, converted_value: object, option: int) -> None:
+def test_pydantic(case: TypeCase) -> None:
     model_type = create_model(
         "TestModel",
-        a=(type(value), ...),
+        a=(type(case.value), ...),
         __config__=ConfigDict(arbitrary_types_allowed=True),
     )
-    obj = model_type(a=value)
-    converted_obj = {"a": converted_value}
+    obj = model_type(a=case.value)
+    converted_obj = {"a": case.converted_value}
 
     packed = ormsgpack.packb(
         obj,
         default=default,
-        option=option | ormsgpack.OPT_SERIALIZE_PYDANTIC,
+        option=case.option | ormsgpack.OPT_SERIALIZE_PYDANTIC,
     )
     assert packed == msgpack.packb(converted_obj)
     assert ormsgpack.unpackb(packed) == converted_obj
 
 
 @pytest.mark.parametrize(
-    ("value", "converted_value", "option"),
+    "case",
     [param for param in TYPE_PARAMS if param.id != "unknown"],
 )
-def test_default(value: object, converted_value: object, option: int) -> None:
-    packed = ormsgpack.packb(object(), default=lambda _: value, option=option)
-    assert packed == msgpack.packb(converted_value)
+def test_default(case: TypeCase) -> None:
+    packed = ormsgpack.packb(object(), default=lambda _: case.value, option=case.option)
+    assert packed == msgpack.packb(case.converted_value)
 
 
 @pytest.mark.parametrize(
-    ("value", "converted_value", "option"),
+    "case",
     [
         param
         for param in TYPE_PARAMS
@@ -291,20 +320,19 @@ def test_default(value: object, converted_value: object, option: int) -> None:
         }
     ],
 )
-def test_dict_key(
-    dict_type: DictType, value: object, converted_value: object, option: int
-) -> None:
-    obj = dict_type({value: True})
-    converted_obj = {converted_value: True}
+def test_dict_key(dict_type: DictType, case: TypeCase) -> None:
+    obj = dict_type({case.value: True})
+    converted_obj = {case.converted_value: True}
 
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(obj)
-    packed = ormsgpack.packb(obj, option=option | ormsgpack.OPT_NON_STR_KEYS)
+    option = case.option | ormsgpack.OPT_NON_STR_KEYS
+    packed = ormsgpack.packb(obj, option=option)
     assert packed == msgpack.packb(converted_obj)
 
 
 @pytest.mark.parametrize(
-    ("value", "converted_value", "option"),
+    "case",
     [
         param
         for param in TYPE_PARAMS
@@ -315,25 +343,28 @@ def test_dict_key(
         }
     ],
 )
-def test_invalid_dict_key(
-    dict_type: DictType, value: object, converted_value: object, option: int
-) -> None:
+def test_invalid_dict_key(dict_type: DictType, case: TypeCase) -> None:
+    option = case.option | ormsgpack.OPT_NON_STR_KEYS
+
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(
-            dict_type({value: True}), option=option | ormsgpack.OPT_NON_STR_KEYS
+            dict_type({case.value: True}),
+            option=option,
         )
 
     class TestEnum(enum.Enum):
-        A = value
+        A = case.value
 
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(
-            dict_type({TestEnum.A: True}), option=option | ormsgpack.OPT_NON_STR_KEYS
+            dict_type({TestEnum.A: True}),
+            option=option,
         )
 
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(
-            dict_type({(value,): True}), option=option | ormsgpack.OPT_NON_STR_KEYS
+            dict_type({(case.value,): True}),
+            option=option,
         )
 
 
