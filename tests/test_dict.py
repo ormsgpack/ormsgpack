@@ -30,3 +30,15 @@ def test_dict_large_key(dict_type: DictType) -> None:
 def test_dict_unicode_key(dict_type: DictType) -> None:
     obj = dict_type({"🚀": "value"})
     assert ormsgpack.unpackb(ormsgpack.packb(obj)) == obj
+
+
+def test_dict_sort_keys(dict_type: DictType) -> None:
+    obj = dict_type({"b": 1, "c": 2, "a": 3})
+    packed = ormsgpack.packb(obj, option=ormsgpack.OPT_SORT_KEYS)
+    assert list(ormsgpack.unpackb(packed).items()) == sorted(obj.items())
+
+    with pytest.raises(ormsgpack.MsgpackEncodeError):
+        ormsgpack.packb(
+            obj,
+            option=ormsgpack.OPT_NON_STR_KEYS | ormsgpack.OPT_SORT_KEYS,
+        )

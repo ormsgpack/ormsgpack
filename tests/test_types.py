@@ -28,6 +28,10 @@ class Model(BaseModel):
     a: str
 
 
+class IntSubclass(int):
+    pass
+
+
 class StrSubclass(str):
     pass
 
@@ -43,6 +47,7 @@ class TypeCase:
     value: object
     converted_value: object
     option: int = 0
+    passthrough_option: int = 0
 
 
 TYPE_PARAMS = (
@@ -76,6 +81,14 @@ TYPE_PARAMS = (
     ),
     pytest.param(
         TypeCase(
+            IntSubclass(1),
+            1,
+            passthrough_option=ormsgpack.OPT_PASSTHROUGH_SUBCLASS,
+        ),
+        id="int subclass",
+    ),
+    pytest.param(
+        TypeCase(
             b"a",
             b"a",
         ),
@@ -106,6 +119,7 @@ TYPE_PARAMS = (
         TypeCase(
             StrSubclass("a"),
             "a",
+            passthrough_option=ormsgpack.OPT_PASSTHROUGH_SUBCLASS,
         ),
         id="str subclass",
     ),
@@ -130,6 +144,7 @@ TYPE_PARAMS = (
         TypeCase(
             (1, 2),
             [1, 2],
+            passthrough_option=ormsgpack.OPT_PASSTHROUGH_TUPLE,
         ),
         id="tuple",
     ),
@@ -137,6 +152,7 @@ TYPE_PARAMS = (
         TypeCase(
             Dataclass("a"),
             {"a": "a"},
+            passthrough_option=ormsgpack.OPT_PASSTHROUGH_DATACLASS,
         ),
         id="dataclass",
     ),
@@ -144,6 +160,7 @@ TYPE_PARAMS = (
         TypeCase(
             datetime.datetime(2000, 1, 1, 2, 3, 4, 123),
             "2000-01-01T02:03:04.000123",
+            passthrough_option=ormsgpack.OPT_PASSTHROUGH_DATETIME,
         ),
         id="datetime",
     ),
@@ -159,6 +176,7 @@ TYPE_PARAMS = (
         TypeCase(
             datetime.date(2000, 1, 1),
             "2000-01-01",
+            passthrough_option=ormsgpack.OPT_PASSTHROUGH_DATETIME,
         ),
         id="date",
     ),
@@ -166,6 +184,7 @@ TYPE_PARAMS = (
         TypeCase(
             datetime.time(2, 3, 4, 123),
             "02:03:04.000123",
+            passthrough_option=ormsgpack.OPT_PASSTHROUGH_DATETIME,
         ),
         id="time",
     ),
@@ -173,6 +192,7 @@ TYPE_PARAMS = (
         TypeCase(
             Enum.A,
             "a",
+            passthrough_option=ormsgpack.OPT_PASSTHROUGH_ENUM,
         ),
         id="enum",
     ),
@@ -188,6 +208,7 @@ TYPE_PARAMS = (
         TypeCase(
             uuid.UUID("00000000-0000-0000-0000-000000000000"),
             "00000000-0000-0000-0000-000000000000",
+            passthrough_option=ormsgpack.OPT_PASSTHROUGH_UUID,
         ),
         id="uuid",
     ),
@@ -310,8 +331,10 @@ def test_default(case: TypeCase) -> None:
         for param in TYPE_PARAMS
         if param.id
         in {
+            "int subclass",
             "memoryview",
             "str subclass",
+            "tuple",
             "datetime",
             "date",
             "time",
@@ -322,33 +345,38 @@ def test_default(case: TypeCase) -> None:
 )
 def test_dict_key(dict_type: DictType, case: TypeCase) -> None:
     obj = dict_type({case.value: True})
-    converted_obj = {case.converted_value: True}
+    key = case.value if isinstance(case.value, tuple) else case.converted_value
+    converted_obj = {key: True}
 
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(obj)
     option = case.option | ormsgpack.OPT_NON_STR_KEYS
     packed = ormsgpack.packb(obj, option=option)
     assert packed == msgpack.packb(converted_obj)
+    assert ormsgpack.packb(obj, option=option | case.passthrough_option) == packed
 
 
 @pytest.mark.parametrize(
     "case",
     [
-        param
-        for param in TYPE_PARAMS
-        if param.id
-        in {
-            "dataclass",
-            "pydantic",
-        }
+        *(param for param in TYPE_PARAMS if param.id in {"dataclass", "pydantic"}),
+        pytest.param(
+            TypeCase(
+                18446744073709551616,
+                None,
+                passthrough_option=ormsgpack.OPT_PASSTHROUGH_BIG_INT,
+            ),
+            id="big int",
+        ),
     ],
 )
 def test_invalid_dict_key(dict_type: DictType, case: TypeCase) -> None:
-    option = case.option | ormsgpack.OPT_NON_STR_KEYS
+    option = case.option | case.passthrough_option | ormsgpack.OPT_NON_STR_KEYS
 
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(
             dict_type({case.value: True}),
+            default=lambda _: None,
             option=option,
         )
 
@@ -358,12 +386,14 @@ def test_invalid_dict_key(dict_type: DictType, case: TypeCase) -> None:
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(
             dict_type({TestEnum.A: True}),
+            default=lambda _: None,
             option=option,
         )
 
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(
             dict_type({(case.value,): True}),
+            default=lambda _: None,
             option=option,
         )
 

@@ -431,6 +431,12 @@ def test_time_tz() -> None:
         )
 
 
+def test_time_tz_dict_key(dict_type: DictType) -> None:
+    val = datetime.time(12, 15, 59, 111, tzinfo=pytz.timezone("Asia/Shanghai"))
+    with pytest.raises(ormsgpack.MsgpackEncodeError):
+        ormsgpack.packb(dict_type({val: True}), option=ormsgpack.OPT_NON_STR_KEYS)
+
+
 def test_time_microsecond_max() -> None:
     """
     datetime.time microsecond max
