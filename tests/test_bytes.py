@@ -8,9 +8,10 @@ import ormsgpack
 from .params import BIN_PARAMS, DictType
 
 
+@pytest.mark.parametrize("input_type", (bytes, bytearray, memoryview))
 @pytest.mark.parametrize("value", BIN_PARAMS)
-def test_bytes(value: bytes) -> None:
-    packed = ormsgpack.packb(value)
+def test_bytes(input_type: type[bytes | bytearray | memoryview], value: bytes) -> None:
+    packed = ormsgpack.packb(input_type(value))
     assert packed == msgpack.packb(value)
     assert ormsgpack.unpackb(packed) == value
 
