@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 
 use crate::opt::*;
-use serde::ser::{Serialize, Serializer};
+use crate::serialize::Error;
+use crate::serialize::{Serialize, Serializer};
 
 fn write_integer<const WIDTH: usize>(
     writer: &mut impl std::io::Write,
@@ -143,13 +144,9 @@ impl DateTimeLike for NaiveDateTime {
 }
 
 impl Serialize for NaiveDateTime {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
+    fn serialize(&self, serializer: &mut Serializer<'_, '_>) -> Result<(), Error> {
         let mut cursor = std::io::Cursor::new([0u8; 32]);
-        DateTimeLike::write_rfc3339(self, &mut cursor, self.opts)
-            .map_err(serde::ser::Error::custom)?;
+        DateTimeLike::write_rfc3339(self, &mut cursor, self.opts).map_err(Error::custom)?;
         let len = cursor.position() as usize;
         let value = unsafe { std::str::from_utf8_unchecked(&cursor.get_ref()[0..len]) };
         serializer.serialize_str(value)
