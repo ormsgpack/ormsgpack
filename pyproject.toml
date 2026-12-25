@@ -119,3 +119,6 @@ cache-keys = [
 ]
 default-groups = ["dev", "dev-extra"]
 exclude-newer = "3 days"
+
+[tool.uv.dependency-groups]
+docs = { requires-python = ">=3.13" }
