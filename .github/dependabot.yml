@@ -3,12 +3,13 @@ updates:
   - package-ecosystem: "cargo"
     directory: "/"
     schedule:
-      interval: "daily"
+      interval: "weekly"
+    allow:
+      - dependency-type: "all"
     groups:
-      pyo3:
-        applies-to: version-updates
+      cargo:
         patterns:
-          - "pyo3*"
+          - "*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -24,8 +25,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    allow:
+      - dependency-type: "all"
     groups:
       uv:
-        update-types:
-          - "patch"
-          - "minor"
+        patterns:
+          - "*"
