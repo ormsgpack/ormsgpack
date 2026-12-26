@@ -62,7 +62,7 @@ class Generator:
         self.max_time = datetime(2514, 1, 1, tzinfo=timezone.utc)
 
     def bool_array(self, size: int) -> NDArray[numpy.bool]:
-        return self.numpy_rng.choice((True, False), size=size)
+        return self.numpy_rng.choice((numpy.bool(True), numpy.bool(False)), size=size)
 
     def float_array(self, size: int) -> NDArray[numpy.float64]:
         return self.numpy_rng.random(size=size)
@@ -70,7 +70,7 @@ class Generator:
     def int_array(self, size: int) -> NDArray[numpy.int64]:
         return self.numpy_rng.integers(low=-(2**63), high=2**63, size=size)
 
-    def datetime(self) -> datetime:
+    def date_time(self) -> datetime:
         high = (self.max_time - self.min_time) // timedelta(microseconds=1)
         return self.min_time + timedelta(microseconds=self.rng.randint(0, high))
 
@@ -89,7 +89,7 @@ class Generator:
         name = self.string()
         return User(
             active=self.rng.choice((True, False)),
-            created_time=self.datetime(),
+            created_time=self.date_time(),
             groups=[
                 Group(
                     name=self.string(),

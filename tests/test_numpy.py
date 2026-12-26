@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 
 from collections.abc import Callable, Sequence
+from typing import Literal
 
 import msgpack
 import pytest
@@ -8,6 +9,8 @@ import pytest
 import ormsgpack
 
 numpy = pytest.importorskip("numpy")
+
+DatetimeUnit = Literal["Y", "M", "W", "D", "h", "m", "s", "ms", "us", "ns"]
 
 
 @pytest.mark.parametrize(
@@ -34,7 +37,7 @@ numpy = pytest.importorskip("numpy")
 )
 def test_numpy_integer(
     input_type: Callable[[Sequence[object]], object],
-    dtype: type,
+    dtype: type[numpy.integer],
 ) -> None:
     info = numpy.iinfo(dtype)
     data = [dtype(info.min), dtype(info.max)]
@@ -61,7 +64,7 @@ def test_numpy_integer(
 )
 def test_numpy_float(
     input_type: Callable[[Sequence[object]], object],
-    dtype: type,
+    dtype: type[numpy.floating],
 ) -> None:
     info = numpy.finfo(dtype)
     data = [info.min, dtype(1.0), info.max]
@@ -299,7 +302,7 @@ def test_numpy_array_dimension_zero() -> None:
     ),
 )
 def test_numpy_array_dimensions(
-    dtype: type,
+    dtype: type[numpy.integer],
     shape: tuple[int, ...],
 ) -> None:
     array = numpy.empty(shape, dtype=dtype)
@@ -450,7 +453,7 @@ def test_numpy_datetime64_unsupported_unit() -> None:
 
 
 @pytest.mark.parametrize("unit", ("Y", "M", "W", "D", "h", "m", "s", "ms", "us"))
-def test_numpy_datetime64_unrepresentable(unit: str) -> None:
+def test_numpy_datetime64_unrepresentable(unit: DatetimeUnit) -> None:
     value = numpy.datetime64(numpy.iinfo(numpy.int64).max, unit)
 
     with pytest.raises(ormsgpack.MsgpackEncodeError):
@@ -461,7 +464,7 @@ def test_numpy_datetime64_unrepresentable(unit: str) -> None:
 
 
 @pytest.mark.parametrize("unit", ("Y", "M", "W", "D", "h", "m", "s", "ms", "us", "ns"))
-def test_numpy_datetime64_nat(unit: str) -> None:
+def test_numpy_datetime64_nat(unit: DatetimeUnit) -> None:
     value = numpy.datetime64("NaT", unit)
 
     with pytest.raises(ormsgpack.MsgpackEncodeError):

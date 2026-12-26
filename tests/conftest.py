@@ -6,7 +6,7 @@ from typing import cast
 
 import pytest
 
-import ormsgpack.ormsgpack as _ormsgpack  # type: ignore[import-not-found]
+import ormsgpack.ormsgpack as _ormsgpack
 
 from .params import DICT_TYPE_PARAMS, DictType
 

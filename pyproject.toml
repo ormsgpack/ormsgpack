@@ -57,9 +57,9 @@ dev-extra = [
 ]
 
 lint = [
-    "mypy",
     "ruff",
     "tombi",
+    "ty",
 ]
 
 docs = [
@@ -78,13 +78,6 @@ requires = ["maturin>=1.0,<2.0"]
 [tool.maturin]
 python-source = "python"
 
-[tool.mypy]
-strict = true
-
-[[tool.mypy.overrides]]
-module = ["msgpack", "pendulum"]
-ignore_missing_imports = true
-
 [tool.pytest]
 testpaths = ["tests"]
 
@@ -96,9 +89,11 @@ extend-exclude = ["docs/examples"]
 
 [tool.ruff.lint]
 select = [
+    "ANN",
     "F",
     "E",
     "I",
+    "PYI",
     "RUF",
 ]
 ignore = [
@@ -109,6 +104,25 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["ormsgpack"]
+
+[tool.ruff.lint.per-file-ignores]
+"python/ormsgpack/__init__.pyi" = ["ANN401"]
+
+[tool.ty.analysis]
+allowed-unresolved-imports = ["ormsgpack.ormsgpack"]
+
+[tool.ty.rules]
+dynamic-function-decorator-return = "error"
+missing-type-argument = "error"
+possibly-unresolved-reference = "warn"
+unsound-return = "error"
+
+[tool.ty.src]
+include = [
+    "benchmarks",
+    "python",
+    "tests",
+]
 
 [tool.uv]
 cache-keys = [
