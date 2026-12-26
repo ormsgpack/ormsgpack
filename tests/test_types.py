@@ -303,7 +303,7 @@ def test_pydantic(case: TypeCase) -> None:
         a=(type(case.value), ...),
         __config__=ConfigDict(arbitrary_types_allowed=True),
     )
-    obj = model_type(a=case.value)
+    obj = model_type.model_validate({"a": case.value})
     converted_obj = {"a": case.converted_value}
 
     packed = ormsgpack.packb(

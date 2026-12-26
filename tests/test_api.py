@@ -6,6 +6,7 @@ import inspect
 import platform
 import re
 from collections.abc import Callable
+from typing import cast
 
 import msgpack
 import pytest
@@ -38,7 +39,7 @@ def test_unpackb_invalid_type() -> None:
     val: object
     for val in (1, 3.14, [], {}, None):
         with pytest.raises(ormsgpack.MsgpackDecodeError):
-            ormsgpack.unpackb(val)  # type: ignore[arg-type]
+            ormsgpack.unpackb(val)  # ty: ignore[invalid-argument-type]
 
 
 def test_unpackb_bytes() -> None:
@@ -257,7 +258,7 @@ def test_packb_args(args: list[None], kwargs: dict[str, None]) -> None:
 
 def test_packb_unknown_kwarg() -> None:
     with pytest.raises(TypeError):
-        ormsgpack.packb(None, zxc=None)  # type: ignore[call-arg]
+        ormsgpack.packb(None, zxc=None)  # ty: ignore[unknown-argument]
 
 
 def test_packb_non_interned_kwarg() -> None:
@@ -299,7 +300,7 @@ def test_unpackb_args(args: list[bytes], kwargs: dict[str, None]) -> None:
 
 def test_unpackb_unknown_kwarg() -> None:
     with pytest.raises(TypeError):
-        ormsgpack.unpackb(b"\xc0", zxc=None)  # type: ignore[call-arg]
+        ormsgpack.unpackb(b"\xc0", zxc=None)  # ty: ignore[unknown-argument]
 
 
 def test_unpackb_non_interned_kwarg() -> None:
@@ -422,7 +423,7 @@ def function_flags() -> Callable[[object], int]:
     get_flags = ctypes.pythonapi["PyCFunction_GetFlags"]
     get_flags.argtypes = [ctypes.py_object]
     get_flags.restype = ctypes.c_int
-    return get_flags
+    return cast(Callable[[object], int], get_flags)
 
 
 @pytest.mark.skipif(

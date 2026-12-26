@@ -89,7 +89,7 @@ def test_pydantic_model_with_extra() -> None:
         b: int
         c: int
 
-    obj = Model(b=1, c=2, a=3)  # type: ignore[call-arg]
+    obj = Model(b=1, c=2, a=3)
     packed = ormsgpack.packb(obj, option=ormsgpack.OPT_SERIALIZE_PYDANTIC)
     assert packed == ormsgpack.packb(obj.model_dump(serialize_as_any=True))
     assert ormsgpack.unpackb(packed) == {

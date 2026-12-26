@@ -9,7 +9,7 @@ from .params import MAP_PARAMS, DictType
 
 
 @pytest.mark.parametrize("value", MAP_PARAMS)
-def test_dict(dict_type: DictType, value: dict[str, int]) -> None:
+def test_dict(dict_type: DictType, value: dict[object, object]) -> None:
     packed = ormsgpack.packb(dict_type(value))
     assert packed == msgpack.packb(value)
     assert ormsgpack.unpackb(packed) == value

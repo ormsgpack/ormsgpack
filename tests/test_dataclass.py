@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 from dataclasses import InitVar, asdict, dataclass, field
 from functools import cached_property
-from typing import ClassVar
+from typing import ClassVar, cast
 
 import msgpack
 import pytest
@@ -135,7 +135,7 @@ def test_dataclass_with_descriptor_field() -> None:
             if instance is None:
                 return self._default
 
-            return getattr(instance, self._name, self._default)
+            return cast(int, getattr(instance, self._name, self._default))
 
         def __set__(self, instance: object, value: int) -> None:
             setattr(instance, self._name, value)

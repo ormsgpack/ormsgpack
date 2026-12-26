@@ -13,7 +13,7 @@ def test_default_not_callable() -> None:
     packb() default not callable
     """
     with pytest.raises(ormsgpack.MsgpackEncodeError) as exc_info:
-        ormsgpack.packb(object(), default=True)  # type: ignore[arg-type]
+        ormsgpack.packb(object(), default=True)  # ty: ignore[invalid-argument-type]
     assert str(exc_info.value) == "Type is not msgpack serializable: object"
 
 
