@@ -5,7 +5,7 @@ import pytest
 
 import ormsgpack
 
-from .params import INT_PARAMS, DictType
+from .params import INT_PARAMS, DictType, IntSubclass
 
 
 @pytest.mark.parametrize("value", INT_PARAMS)
@@ -27,6 +27,7 @@ def test_int_64_dict_key(dict_type: DictType, value: int) -> None:
     assert ormsgpack.unpackb(packed, option=ormsgpack.OPT_NON_STR_KEYS) == obj
 
 
+@pytest.mark.parametrize("int_type", (int, IntSubclass))
 @pytest.mark.parametrize(
     "value",
     (
@@ -34,9 +35,9 @@ def test_int_64_dict_key(dict_type: DictType, value: int) -> None:
         18446744073709551616,
     ),
 )
-def test_int_128(value: int) -> None:
+def test_int_128(int_type: type[int], value: int) -> None:
     with pytest.raises(ormsgpack.MsgpackEncodeError):
-        ormsgpack.packb(value)
+        ormsgpack.packb(int_type(value))
 
 
 @pytest.mark.parametrize(
@@ -56,6 +57,7 @@ def test_int_64_passthrough(value: int) -> None:
     )
 
 
+@pytest.mark.parametrize("int_type", (int, IntSubclass))
 @pytest.mark.parametrize(
     "value",
     (
@@ -63,13 +65,25 @@ def test_int_64_passthrough(value: int) -> None:
         18446744073709551616,
     ),
 )
-def test_int_128_passthrough(value: int) -> None:
+def test_int_128_passthrough(int_type: type[int], value: int) -> None:
     result = ormsgpack.unpackb(
         ormsgpack.packb(
-            value,
+            int_type(value),
             option=ormsgpack.OPT_PASSTHROUGH_BIG_INT,
             default=lambda x: {"int": x.to_bytes(16, "little", signed=True)},
         )
     )
     assert list(result.keys()) == ["int"]
     assert int.from_bytes(result["int"], "little", signed=True) == value
+
+
+def test_int_subclass() -> None:
+    value = 1
+    packed = ormsgpack.packb(IntSubclass(value))
+    assert packed == msgpack.packb(value)
+    assert ormsgpack.unpackb(packed) == value
+
+
+def test_int_subclass_passthrough() -> None:
+    with pytest.raises(ormsgpack.MsgpackEncodeError):
+        ormsgpack.packb(IntSubclass(1), option=ormsgpack.OPT_PASSTHROUGH_SUBCLASS)

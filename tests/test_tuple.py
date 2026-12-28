@@ -17,3 +17,11 @@ def test_tuple_passthrough_default() -> None:
     assert ormsgpack.packb(
         obj, option=ormsgpack.OPT_PASSTHROUGH_TUPLE, default=list
     ) == msgpack.packb(obj)
+
+
+def test_tuple_subclass() -> None:
+    class TupleSubclass(tuple[object, object]):
+        pass
+
+    with pytest.raises(ormsgpack.MsgpackEncodeError):
+        ormsgpack.packb(TupleSubclass((1, 2)))

@@ -96,3 +96,11 @@ def test_float_edge(value: float) -> None:
     packed = ormsgpack.packb(value)
     assert packed == msgpack.packb(value)
     assert ormsgpack.unpackb(packed) == value
+
+
+def test_float_subclass() -> None:
+    class FloatSubclass(float):
+        pass
+
+    with pytest.raises(ormsgpack.MsgpackEncodeError):
+        ormsgpack.packb(FloatSubclass(1.1))
