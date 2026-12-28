@@ -42,3 +42,17 @@ def test_dict_sort_keys(dict_type: DictType) -> None:
             obj,
             option=ormsgpack.OPT_NON_STR_KEYS | ormsgpack.OPT_SORT_KEYS,
         )
+
+
+def test_dict_subclass(dict_subclass: DictType) -> None:
+    value: dict[object, object] = {"0": 0}
+    packed = ormsgpack.packb(dict_subclass(value))
+    assert packed == msgpack.packb(value)
+    assert ormsgpack.unpackb(packed) == value
+
+
+def test_dict_subclass_passthrough(dict_subclass: DictType) -> None:
+    with pytest.raises(ormsgpack.MsgpackEncodeError):
+        ormsgpack.packb(
+            dict_subclass({"0": 0}), option=ormsgpack.OPT_PASSTHROUGH_SUBCLASS
+        )

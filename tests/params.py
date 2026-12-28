@@ -7,14 +7,38 @@ from typing import TypeAlias
 
 import pytest
 
+
+class DictSubclass(dict[object, object]):
+    pass
+
+
+class IntSubclass(int):
+    pass
+
+
+class ListSubclass(list[object]):
+    pass
+
+
+class StrSubclass(str):
+    pass
+
+
 if sys.version_info >= (3, 15):
     DictType: TypeAlias = type[
         dict[object, object] | builtins.frozendict[object, object]
     ]
+
+    class FrozenDictSubclass(builtins.frozendict[object, object]):
+        pass
+
     DICT_TYPE_PARAMS: list[DictType] = [dict, builtins.frozendict]
+    DICT_SUBCLASS_TYPE_PARAMS: list[DictType] = [DictSubclass, FrozenDictSubclass]
 else:
     DictType: TypeAlias = type[dict[object, object]]
     DICT_TYPE_PARAMS = [dict]
+    DICT_SUBCLASS_TYPE_PARAMS = [DictSubclass]
+
 
 INT_PARAMS = (
     pytest.param(1, id="positive fixint"),

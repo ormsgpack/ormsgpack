@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 from dataclasses import InitVar, asdict, dataclass, field
 from functools import cached_property
-from typing import ClassVar, Optional
+from typing import ClassVar
 
 import msgpack
 import pytest
@@ -210,20 +210,6 @@ def test_dataclass_with_private_field_and_slots() -> None:
             "b": 1,
         }
     )
-
-
-def test_dataclass_circular() -> None:
-    @dataclass
-    class Dataclass:
-        a: str
-        b: int
-        c: Optional["Dataclass"]
-
-    obj1 = Dataclass("a", 1, None)
-    obj2 = Dataclass("b", 2, obj1)
-    obj1.c = obj2
-    with pytest.raises(ormsgpack.MsgpackEncodeError):
-        ormsgpack.packb(obj1)
 
 
 def test_dataclass_passthrough() -> None:

@@ -3,6 +3,7 @@
 import datetime
 import enum
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, make_dataclass
 
 import msgpack
@@ -11,7 +12,14 @@ from pydantic import BaseModel, ConfigDict, create_model
 
 import ormsgpack
 
-from .params import DICT_TYPE_PARAMS, DictType
+from .params import (
+    DICT_SUBCLASS_TYPE_PARAMS,
+    DICT_TYPE_PARAMS,
+    DictType,
+    IntSubclass,
+    ListSubclass,
+    StrSubclass,
+)
 
 
 @dataclass(frozen=True)
@@ -26,14 +34,6 @@ class Enum(enum.Enum):
 class Model(BaseModel):
     model_config = ConfigDict(frozen=True)
     a: str
-
-
-class IntSubclass(int):
-    pass
-
-
-class StrSubclass(str):
-    pass
 
 
 def default(obj: object) -> object:
@@ -401,3 +401,28 @@ def test_invalid_dict_key(dict_type: DictType, case: TypeCase) -> None:
 def test_object() -> None:
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(object())
+
+
+@pytest.mark.parametrize(
+    "make_object",
+    (
+        *(
+            pytest.param(lambda v, cls=cls: cls({"a": v}), id=cls.__name__)
+            for cls in (*DICT_TYPE_PARAMS, *DICT_SUBCLASS_TYPE_PARAMS)
+        ),
+        *(
+            pytest.param(lambda v, cls=cls: cls([v]), id=cls.__name__)
+            for cls in (list, ListSubclass, tuple)
+        ),
+        pytest.param(
+            make_dataclass("Dataclass", [("a", list[object])]),
+            id="dataclass",
+        ),
+    ),
+)
+def test_circular(make_object: Callable[[list[object]], object]) -> None:
+    value: list[object] = []
+    obj = make_object(value)
+    value.append(obj)
+    with pytest.raises(ormsgpack.MsgpackEncodeError):
+        ormsgpack.packb(obj)
