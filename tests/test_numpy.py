@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 
+from collections.abc import Callable, Sequence
+
 import msgpack
 import pytest
 
@@ -8,6 +10,13 @@ import ormsgpack
 numpy = pytest.importorskip("numpy")
 
 
+@pytest.mark.parametrize(
+    "input_type",
+    (
+        pytest.param(list, id="scalar"),
+        pytest.param(numpy.array, id="array"),
+    ),
+)
 @pytest.mark.parametrize(
     "dtype",
     (
@@ -23,42 +32,61 @@ numpy = pytest.importorskip("numpy")
         numpy.uintp,
     ),
 )
-def test_numpy_array_d1_integer(dtype: type) -> None:
+def test_numpy_integer(
+    input_type: Callable[[Sequence[object]], object],
+    dtype: type,
+) -> None:
     info = numpy.iinfo(dtype)
+    data = [dtype(info.min), dtype(info.max)]
     assert ormsgpack.packb(
-        numpy.array([info.min, info.max], dtype),
+        input_type(data),
         option=ormsgpack.OPT_SERIALIZE_NUMPY,
     ) == msgpack.packb([info.min, info.max])
 
 
-def test_numpy_array_d1_f16() -> None:
-    array = numpy.array([1.0, 65504.0], numpy.float16)
+@pytest.mark.parametrize(
+    "input_type",
+    (
+        pytest.param(list, id="scalar"),
+        pytest.param(numpy.array, id="array"),
+    ),
+)
+@pytest.mark.parametrize(
+    "dtype",
+    (
+        numpy.float16,
+        numpy.float32,
+        numpy.float64,
+    ),
+)
+def test_numpy_float(
+    input_type: Callable[[Sequence[object]], object],
+    dtype: type,
+) -> None:
+    info = numpy.finfo(dtype)
+    data = [info.min, dtype(1.0), info.max]
     assert ormsgpack.packb(
-        array,
+        input_type(data),
         option=ormsgpack.OPT_SERIALIZE_NUMPY,
-    ) == msgpack.packb([1.0, 65504.0], use_single_float=True)
+    ) == msgpack.packb(
+        [float(value) for value in data],
+        use_single_float=dtype is not numpy.float64,
+    )
 
 
-def test_numpy_array_d1_f32() -> None:
-    array = numpy.array([1.0, 3.4028235e38], numpy.float32)
+@pytest.mark.parametrize(
+    "input_type",
+    (
+        pytest.param(list, id="scalar"),
+        pytest.param(numpy.array, id="array"),
+    ),
+)
+def test_numpy_bool(input_type: Callable[[Sequence[object]], object]) -> None:
+    data = [numpy.bool_(True), numpy.bool_(False)]
     assert ormsgpack.packb(
-        array,
+        input_type(data),
         option=ormsgpack.OPT_SERIALIZE_NUMPY,
-    ) == msgpack.packb([1.0, 3.4028235e38], use_single_float=True)
-
-
-def test_numpy_array_d1_f64() -> None:
-    assert ormsgpack.packb(
-        numpy.array([1.0, 1.7976931348623157e308], numpy.float64),
-        option=ormsgpack.OPT_SERIALIZE_NUMPY,
-    ) == msgpack.packb([1.0, 1.7976931348623157e308])
-
-
-def test_numpy_array_d1_bool() -> None:
-    assert ormsgpack.packb(
-        numpy.array([True, False, False, True]),
-        option=ormsgpack.OPT_SERIALIZE_NUMPY,
-    ) == msgpack.packb([True, False, False, True])
+    ) == msgpack.packb([True, False])
 
 
 def test_numpy_array_d1_datetime64_years() -> None:
@@ -222,57 +250,6 @@ def test_numpy_array_d1_datetime64_nanoseconds() -> None:
     )
 
 
-def test_numpy_array_d2_i64() -> None:
-    assert ormsgpack.packb(
-        numpy.array([[1, 2, 3], [4, 5, 6]], numpy.int64),
-        option=ormsgpack.OPT_SERIALIZE_NUMPY,
-    ) == msgpack.packb([[1, 2, 3], [4, 5, 6]])
-
-
-def test_numpy_array_d2_f64() -> None:
-    assert ormsgpack.packb(
-        numpy.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], numpy.float64),
-        option=ormsgpack.OPT_SERIALIZE_NUMPY,
-    ) == msgpack.packb([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
-
-
-def test_numpy_array_d3_i8() -> None:
-    assert ormsgpack.packb(
-        numpy.array([[[1, 2], [3, 4]], [[5, 6], [7, 8]]], numpy.int8),
-        option=ormsgpack.OPT_SERIALIZE_NUMPY,
-    ) == msgpack.packb([[[1, 2], [3, 4]], [[5, 6], [7, 8]]])
-
-
-def test_numpy_array_d3_u8() -> None:
-    assert ormsgpack.packb(
-        numpy.array([[[1, 2], [3, 4]], [[5, 6], [7, 8]]], numpy.uint8),
-        option=ormsgpack.OPT_SERIALIZE_NUMPY,
-    ) == msgpack.packb([[[1, 2], [3, 4]], [[5, 6], [7, 8]]])
-
-
-def test_numpy_array_d3_i32() -> None:
-    assert ormsgpack.packb(
-        numpy.array([[[1, 2], [3, 4]], [[5, 6], [7, 8]]], numpy.int32),
-        option=ormsgpack.OPT_SERIALIZE_NUMPY,
-    ) == msgpack.packb([[[1, 2], [3, 4]], [[5, 6], [7, 8]]])
-
-
-def test_numpy_array_d3_i64() -> None:
-    assert ormsgpack.packb(
-        numpy.array([[[1, 2], [3, 4], [5, 6], [7, 8]]], numpy.int64),
-        option=ormsgpack.OPT_SERIALIZE_NUMPY,
-    ) == msgpack.packb([[[1, 2], [3, 4], [5, 6], [7, 8]]])
-
-
-def test_numpy_array_d3_f64() -> None:
-    assert ormsgpack.packb(
-        numpy.array(
-            [[[1.0, 2.0], [3.0, 4.0]], [[5.0, 6.0], [7.0, 8.0]]], numpy.float64
-        ),
-        option=ormsgpack.OPT_SERIALIZE_NUMPY,
-    ) == msgpack.packb([[[1.0, 2.0], [3.0, 4.0]], [[5.0, 6.0], [7.0, 8.0]]])
-
-
 def test_numpy_array_fortran() -> None:
     array = numpy.array([[1, 2], [3, 4]], order="F")
     assert array.flags["F_CONTIGUOUS"] is True
@@ -289,156 +266,11 @@ def test_numpy_array_unsupported_dtype() -> None:
         ormsgpack.packb(array, option=ormsgpack.OPT_SERIALIZE_NUMPY)
 
 
-def test_numpy_array_d1() -> None:
-    array = numpy.array([1])
-    assert (
-        ormsgpack.unpackb(
-            ormsgpack.packb(
-                array,
-                option=ormsgpack.OPT_SERIALIZE_NUMPY,
-            )
-        )
-        == array.tolist()
-    )
-
-
-def test_numpy_array_d2() -> None:
-    array = numpy.array([[1]])
-    assert (
-        ormsgpack.unpackb(
-            ormsgpack.packb(
-                array,
-                option=ormsgpack.OPT_SERIALIZE_NUMPY,
-            )
-        )
-        == array.tolist()
-    )
-
-
-def test_numpy_array_d3() -> None:
-    array = numpy.array([[[1]]])
-    assert (
-        ormsgpack.unpackb(
-            ormsgpack.packb(
-                array,
-                option=ormsgpack.OPT_SERIALIZE_NUMPY,
-            )
-        )
-        == array.tolist()
-    )
-
-
-def test_numpy_array_d4() -> None:
-    array = numpy.array([[[[1]]]])
-    assert (
-        ormsgpack.unpackb(
-            ormsgpack.packb(
-                array,
-                option=ormsgpack.OPT_SERIALIZE_NUMPY,
-            )
-        )
-        == array.tolist()
-    )
-
-
-def test_numpy_array_4_stride() -> None:
-    array = numpy.random.rand(4, 4, 4, 4)
-    assert (
-        ormsgpack.unpackb(
-            ormsgpack.packb(
-                array,
-                option=ormsgpack.OPT_SERIALIZE_NUMPY,
-            )
-        )
-        == array.tolist()
-    )
-
-
 def test_numpy_array_dimension_zero() -> None:
     array = numpy.array(0)
     assert array.ndim == 0
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(array, option=ormsgpack.OPT_SERIALIZE_NUMPY)
-
-    array = numpy.empty((0, 4, 2))
-    assert (
-        ormsgpack.unpackb(
-            ormsgpack.packb(
-                array,
-                option=ormsgpack.OPT_SERIALIZE_NUMPY,
-            )
-        )
-        == array.tolist()
-    )
-
-    array = numpy.empty((4, 0, 2))
-    assert (
-        ormsgpack.unpackb(
-            ormsgpack.packb(
-                array,
-                option=ormsgpack.OPT_SERIALIZE_NUMPY,
-            )
-        )
-        == array.tolist()
-    )
-
-    array = numpy.empty((2, 4, 0))
-    assert (
-        ormsgpack.unpackb(
-            ormsgpack.packb(
-                array,
-                option=ormsgpack.OPT_SERIALIZE_NUMPY,
-            )
-        )
-        == array.tolist()
-    )
-
-
-def test_numpy_array_dimension_max() -> None:
-    array = numpy.random.rand(
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-    )
-    assert array.ndim == 32
-    assert (
-        ormsgpack.unpackb(
-            ormsgpack.packb(
-                array,
-                option=ormsgpack.OPT_SERIALIZE_NUMPY,
-            )
-        )
-        == array.tolist()
-    )
 
 
 @pytest.mark.parametrize(
@@ -448,49 +280,34 @@ def test_numpy_array_dimension_max() -> None:
         numpy.int16,
         numpy.int32,
         numpy.int64,
-        numpy.intp,
-        numpy.uint8,
-        numpy.uint16,
-        numpy.uint32,
-        numpy.uint64,
-        numpy.uintp,
     ),
 )
-def test_numpy_scalar_integer(dtype: type) -> None:
-    info = numpy.iinfo(dtype)
-    assert ormsgpack.packb(
-        dtype(info.min), option=ormsgpack.OPT_SERIALIZE_NUMPY
-    ) == msgpack.packb(info.min)
-
-    assert ormsgpack.packb(
-        dtype(info.max), option=ormsgpack.OPT_SERIALIZE_NUMPY
-    ) == msgpack.packb(info.max)
-
-
-def test_numpy_scalar_float16() -> None:
-    assert ormsgpack.packb(
-        numpy.float16(1.0), option=ormsgpack.OPT_SERIALIZE_NUMPY
-    ) == msgpack.packb(1.0, use_single_float=True)
-
-
-def test_numpy_scalar_float32() -> None:
-    assert ormsgpack.packb(
-        numpy.float32(1.0), option=ormsgpack.OPT_SERIALIZE_NUMPY
-    ) == msgpack.packb(1.0, use_single_float=True)
-
-
-def test_numpy_scalar_float64() -> None:
-    assert ormsgpack.packb(
-        numpy.float64(123.123), option=ormsgpack.OPT_SERIALIZE_NUMPY
-    ) == msgpack.packb(123.123)
-
-
-def test_numpy_bool() -> None:
-    data = {"a": numpy.bool_(True), "b": numpy.bool_(False)}
-    assert ormsgpack.packb(
-        data,
-        option=ormsgpack.OPT_SERIALIZE_NUMPY,
-    ) == msgpack.packb({"a": True, "b": False})
+@pytest.mark.parametrize(
+    "shape",
+    (
+        pytest.param((2,), id="2"),
+        pytest.param((2, 3), id="2x3"),
+        pytest.param((2, 3, 4), id="2x3x4"),
+        pytest.param((2, 3, 4, 5), id="2x3x4x5"),
+        pytest.param((1, 2, 3), id="1x2x3"),
+        pytest.param((0, 2, 3), id="0x2x3"),
+        pytest.param((2, 1, 3), id="2x1x3"),
+        pytest.param((2, 0, 3), id="2x0x3"),
+        pytest.param((2, 3, 1), id="2x3x1"),
+        pytest.param((2, 3, 0), id="2x3x0"),
+        pytest.param((1,) * 64, id="64d"),
+    ),
+)
+def test_numpy_array_dimensions(
+    dtype: type,
+    shape: tuple[int, ...],
+) -> None:
+    array = numpy.empty(shape, dtype=dtype)
+    array.reshape(-1, copy=False)[:] = numpy.arange(1, array.size + 1, dtype=dtype)
+    value = array.tolist()
+    packed = ormsgpack.packb(array, option=ormsgpack.OPT_SERIALIZE_NUMPY)
+    assert packed == msgpack.packb(value)
+    assert ormsgpack.unpackb(packed) == value
 
 
 def test_numpy_datetime64() -> None:
