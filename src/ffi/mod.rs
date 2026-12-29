@@ -4,8 +4,8 @@ mod buffer;
 mod dict;
 #[cfg(Py_3_15)]
 mod frozendict;
-#[cfg_attr(any(PyPy, GraalPy), path = "base/mod.rs")]
-#[cfg_attr(not(any(PyPy, GraalPy)), path = "cpython/mod.rs")]
+#[cfg_attr(any(PyPy, GraalPy, Py_LIMITED_API), path = "base/mod.rs")]
+#[cfg_attr(not(any(PyPy, GraalPy, Py_LIMITED_API)), path = "cpython/mod.rs")]
 mod impl_;
 mod int;
 mod object;

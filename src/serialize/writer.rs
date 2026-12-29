@@ -11,12 +11,16 @@ const BUFFER_LENGTH: usize = 1024;
 pub struct BytesWriter {
     cap: usize,
     len: usize,
+    #[cfg(not(Py_LIMITED_API))]
     writer: *mut compat::PyBytesWriter,
+    #[cfg(Py_LIMITED_API)]
+    obj: *mut PyObject,
     data: *mut u8,
 }
 
 impl BytesWriter {
     pub fn default() -> Self {
+        #[cfg(not(Py_LIMITED_API))]
         unsafe {
             let writer = compat::PyBytesWriter_Create(BUFFER_LENGTH as isize);
             BytesWriter {
@@ -26,23 +30,58 @@ impl BytesWriter {
                 data: compat::PyBytesWriter_GetData(writer).cast::<u8>(),
             }
         }
+        #[cfg(Py_LIMITED_API)]
+        unsafe {
+            let obj = PyBytes_FromStringAndSize(std::ptr::null(), BUFFER_LENGTH as isize);
+            assert!(!obj.is_null());
+            let data = PyBytes_AsString(obj).cast::<u8>();
+            assert!(!data.is_null());
+            BytesWriter {
+                cap: BUFFER_LENGTH,
+                len: 0,
+                obj,
+                data,
+            }
+        }
     }
 
     pub fn finish<'py>(self, py: Python<'py>) -> Bound<'py, PyBytes> {
         unsafe {
             let this = ManuallyDrop::new(self);
-            let bytes = compat::PyBytesWriter_FinishWithSize(this.writer, this.len as isize);
-            Bound::from_owned_ptr(py, bytes).cast_into_unchecked::<PyBytes>()
+            #[cfg(not(Py_LIMITED_API))]
+            {
+                let bytes = compat::PyBytesWriter_FinishWithSize(this.writer, this.len as isize);
+                Bound::from_owned_ptr(py, bytes).cast_into_unchecked::<PyBytes>()
+            }
+            #[cfg(Py_LIMITED_API)]
+            {
+                std::ptr::write(this.data.add(this.len), 0);
+                // The new bytes object is uniquely owned and initialized through this.len.
+                (*this.obj.cast::<PyVarObject>()).ob_size = this.len as Py_ssize_t;
+                Bound::from_owned_ptr(py, this.obj).cast_into_unchecked::<PyBytes>()
+            }
         }
     }
 
     #[inline]
     pub fn resize(&mut self, len: usize) {
-        self.cap = len;
+        #[cfg(not(Py_LIMITED_API))]
         unsafe {
             compat::PyBytesWriter_Resize(self.writer, len as isize);
             self.data = compat::PyBytesWriter_GetData(self.writer).cast::<u8>();
         }
+        #[cfg(Py_LIMITED_API)]
+        unsafe {
+            let obj = PyBytes_FromStringAndSize(std::ptr::null(), len as isize);
+            assert!(!obj.is_null());
+            let data = PyBytes_AsString(obj).cast::<u8>();
+            assert!(!data.is_null());
+            std::ptr::copy_nonoverlapping(self.data, data, self.len);
+            Py_DECREF(self.obj);
+            self.obj = obj;
+            self.data = data;
+        }
+        self.cap = len;
     }
 
     #[cold]
@@ -78,7 +117,14 @@ impl BytesWriter {
 
 impl Drop for BytesWriter {
     fn drop(&mut self) {
-        unsafe { compat::PyBytesWriter_Discard(self.writer) }
+        #[cfg(not(Py_LIMITED_API))]
+        unsafe {
+            compat::PyBytesWriter_Discard(self.writer)
+        }
+        #[cfg(Py_LIMITED_API)]
+        unsafe {
+            Py_DECREF(self.obj)
+        }
     }
 }
 

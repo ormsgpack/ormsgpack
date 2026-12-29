@@ -6,6 +6,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyFrozenDict;
 use pyo3::types::{PyDict, PyInt, PyList, PyString, PyType};
 use pyo3::PyTypeInfo;
+#[cfg(not(Py_LIMITED_API))]
 use std::ffi::CStr;
 
 #[inline(always)]
@@ -29,6 +30,7 @@ pub fn get_type<'a, 'py, T>(obj: Borrowed<'a, 'py, T>) -> Borrowed<'a, 'py, PyTy
     unsafe { Borrowed::from_ptr(obj.py(), Py_TYPE(obj.as_ptr()).cast()).cast_unchecked::<PyType>() }
 }
 
+#[cfg(not(Py_LIMITED_API))]
 #[inline(always)]
 pub fn get_type_dict<'a, 'py>(obj: Borrowed<'a, 'py, PyType>) -> Option<Borrowed<'a, 'py, PyDict>> {
     unsafe {
@@ -41,6 +43,13 @@ pub fn get_type_dict<'a, 'py>(obj: Borrowed<'a, 'py, PyType>) -> Option<Borrowed
     }
 }
 
+#[cfg(Py_LIMITED_API)]
+#[inline(always)]
+pub fn get_type_dict<'py>(obj: Borrowed<'_, 'py, PyType>) -> Option<Bound<'py, PyAny>> {
+    obj.getattr(pyo3::intern!(obj.py(), "__dict__")).ok()
+}
+
+#[cfg(not(Py_LIMITED_API))]
 #[cold]
 pub fn get_type_name<T>(obj: Borrowed<'_, '_, T>) -> String {
     let type_ptr = get_type(obj).as_type_ptr();
@@ -49,6 +58,16 @@ pub fn get_type_name<T>(obj: Borrowed<'_, '_, T>) -> String {
             .to_string_lossy()
             .into_owned()
     }
+}
+
+#[cfg(Py_LIMITED_API)]
+#[cold]
+pub fn get_type_name<T>(obj: Borrowed<'_, '_, T>) -> String {
+    get_type(obj)
+        .to_owned()
+        .fully_qualified_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| String::from("<unknown>"))
 }
 
 #[inline(always)]

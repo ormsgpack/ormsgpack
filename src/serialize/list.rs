@@ -45,7 +45,7 @@ impl Serialize for List<'_, '_> {
             let mut seq = serializer.serialize_seq(Some(len))?;
             for i in 0..len {
                 let item = unsafe {
-                    let item = pyo3::ffi::PyList_GET_ITEM(self.obj.as_ptr(), i as isize);
+                    let item = pyo3::ffi::PyList_GetItem(self.obj.as_ptr(), i as isize);
                     Borrowed::from_ptr(self.obj.py(), item)
                 };
                 let value = PyObject::new(item, self.context);

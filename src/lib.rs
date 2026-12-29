@@ -20,6 +20,7 @@ mod msgpack;
 mod opt;
 mod serialize;
 mod state;
+#[cfg(not(Py_LIMITED_API))]
 mod str;
 
 use pyo3::prelude::*;

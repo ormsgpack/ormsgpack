@@ -20,6 +20,7 @@ crate-type = ["cdylib"]
 
 [features]
 default = []
+abi3 = ["pyo3/abi3"]
 
 [dependencies]
 ahash = { version = "0.8", default-features = false }

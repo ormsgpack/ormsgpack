@@ -48,43 +48,50 @@ pub fn pylong_to_u64(obj: Borrowed<'_, '_, PyInt>) -> Option<u64> {
 
 #[inline(always)]
 pub fn pylong_to_u128_be_bytes(obj: Borrowed<'_, '_, PyInt>) -> Option<[u8; 16]> {
-    let op = obj.as_ptr();
-    let mut buffer = [0u8; 16];
-    unsafe {
-        #[cfg(Py_3_13)]
-        {
-            let size = PyLong_AsNativeBytes(
-                op,
-                buffer.as_mut_ptr().cast(),
-                buffer.len() as Py_ssize_t,
-                Py_ASNATIVEBYTES_BIG_ENDIAN
-                    | Py_ASNATIVEBYTES_UNSIGNED_BUFFER
-                    | Py_ASNATIVEBYTES_REJECT_NEGATIVE,
-            );
-            if unlikely(size == -1) {
-                PyErr_Clear();
-                return None;
-            }
-            if unlikely(size as usize > buffer.len()) {
-                return None;
-            }
-        }
-        #[cfg(not(Py_3_13))]
-        {
-            let ret = _PyLong_AsByteArray(
-                op.cast::<PyLongObject>(),
-                buffer.as_mut_ptr(),
-                buffer.len(),
-                0, // little_endian
-                0, // is_signed
-            );
-            if unlikely(ret == -1) {
-                PyErr_Clear();
-                return None;
-            }
-        }
+    #[cfg(Py_LIMITED_API)]
+    {
+        obj.extract::<u128>().ok().map(u128::to_be_bytes)
     }
-    Some(buffer)
+    #[cfg(not(Py_LIMITED_API))]
+    {
+        let op = obj.as_ptr();
+        let mut buffer = [0u8; 16];
+        unsafe {
+            #[cfg(Py_3_13)]
+            {
+                let size = PyLong_AsNativeBytes(
+                    op,
+                    buffer.as_mut_ptr().cast(),
+                    buffer.len() as Py_ssize_t,
+                    Py_ASNATIVEBYTES_BIG_ENDIAN
+                        | Py_ASNATIVEBYTES_UNSIGNED_BUFFER
+                        | Py_ASNATIVEBYTES_REJECT_NEGATIVE,
+                );
+                if unlikely(size == -1) {
+                    PyErr_Clear();
+                    return None;
+                }
+                if unlikely(size as usize > buffer.len()) {
+                    return None;
+                }
+            }
+            #[cfg(not(Py_3_13))]
+            {
+                let ret = _PyLong_AsByteArray(
+                    op.cast::<PyLongObject>(),
+                    buffer.as_mut_ptr(),
+                    buffer.len(),
+                    0, // little_endian
+                    0, // is_signed
+                );
+                if unlikely(ret == -1) {
+                    PyErr_Clear();
+                    return None;
+                }
+            }
+        }
+        Some(buffer)
+    }
 }
 
 // https://tools.ietf.org/html/rfc7159#section-6
