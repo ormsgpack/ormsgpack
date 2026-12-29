@@ -89,6 +89,21 @@ TIMESTAMP_EXT_PARAMS = (
         id="timestamp64 max seconds",
     ),
     pytest.param(
+        datetime.datetime(1970, 1, 1, 0, 0, 0, 536870, tzinfo=datetime.timezone.utc),
+        b"\xd7\xff\x7f\xff\xf1\xc0\x00\x00\x00\x00",
+        id="timestamp64 most significant bit clear",
+    ),
+    pytest.param(
+        datetime.datetime(1970, 1, 1, 0, 0, 0, 536871, tzinfo=datetime.timezone.utc),
+        b"\xd7\xff\x80\x00\x01`\x00\x00\x00\x00",
+        id="timestamp64 most significant bit set",
+    ),
+    pytest.param(
+        datetime.datetime(2514, 5, 30, 1, 53, 3, 999999, tzinfo=datetime.timezone.utc),
+        b"\xd7\xff\xee\x6b\x18\x63\xff\xff\xff\xff",
+        id="timestamp64 max",
+    ),
+    pytest.param(
         datetime.datetime(2514, 5, 30, 1, 53, 4, tzinfo=datetime.timezone.utc),
         b"\xc7\x0c\xff\x00\x00\x00\x00\x00\x00\x00\x04\x00\x00\x00\x00",
         id="timestamp96 required",
