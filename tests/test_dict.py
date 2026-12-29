@@ -32,6 +32,18 @@ def test_dict_unicode_key(dict_type: DictType) -> None:
     assert ormsgpack.unpackb(ormsgpack.packb(obj)) == obj
 
 
+@pytest.mark.parametrize(
+    "option", (0, ormsgpack.OPT_NON_STR_KEYS, ormsgpack.OPT_SORT_KEYS)
+)
+def test_dict_key_surrogates(dict_type: DictType, option: int) -> None:
+    obj = dict_type({"b": 1, "a\ud800": 2})
+    with pytest.raises(ormsgpack.MsgpackEncodeError):
+        ormsgpack.packb(obj, option=option)
+
+    packed = ormsgpack.packb(obj, option=option | ormsgpack.OPT_REPLACE_SURROGATES)
+    assert ormsgpack.unpackb(packed) == {"b": 1, "a?": 2}
+
+
 def test_dict_sort_keys(dict_type: DictType) -> None:
     obj = dict_type({"b": 1, "c": 2, "a": 3})
     packed = ormsgpack.packb(obj, option=ormsgpack.OPT_SORT_KEYS)
