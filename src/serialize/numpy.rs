@@ -362,7 +362,7 @@ impl<'py> NumpyArray<'py> {
             if (*array).two != 2 {
                 return Err(NumpyArrayError::Malformed);
             }
-            if (*array).flags & 0x1 != 0x1 {
+            if (*array).flags & 0x201 != 0x201 {
                 return Err(NumpyArrayError::UnsupportedFormat);
             }
             let num_dimensions = (*array).nd as usize;

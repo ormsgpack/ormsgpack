@@ -132,7 +132,8 @@ The serialization can be customized using the
 :py:data:`ormsgpack.OPT_UTC_Z` options.
 
 ``numpy.ndarray`` instances are serialized as arrays. The array must be
-a C-contiguous array (``C_CONTIGUOUS``) and of a supported data type.
+a C-contiguous array (``C_CONTIGUOUS``), in native byte order and of a
+supported data type.
 Unsupported arrays can be serialized using ``default``, by converting
 the array to a list with the ``numpy.ndarray.tolist()`` method.
 

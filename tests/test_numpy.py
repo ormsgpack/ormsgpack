@@ -253,27 +253,26 @@ def test_numpy_array_d1_datetime64_nanoseconds() -> None:
     )
 
 
-def test_numpy_array_fortran() -> None:
-    array = numpy.array([[1, 2], [3, 4]], order="F")
-    assert array.flags["F_CONTIGUOUS"] is True
+@pytest.mark.parametrize(
+    "array",
+    (
+        pytest.param(
+            numpy.array([1], numpy.dtype(numpy.int32).newbyteorder("S")),
+            id="byte-order",
+        ),
+        pytest.param(numpy.array(["a"], numpy.str_), id="dtype"),
+        pytest.param(numpy.array([[1, 2], [3, 4]], order="F"), id="order"),
+        pytest.param(numpy.array(0), id="shape"),
+    ),
+)
+def test_numpy_array_unsupported_format(
+    array: numpy.ndarray[tuple[int, ...], numpy.dtype[numpy.generic]],
+) -> None:
     with pytest.raises(ormsgpack.MsgpackEncodeError, match="unsupported format"):
         ormsgpack.packb(array, option=ormsgpack.OPT_SERIALIZE_NUMPY)
     assert ormsgpack.packb(
         array, default=lambda x: x.tolist(), option=ormsgpack.OPT_SERIALIZE_NUMPY
     ) == ormsgpack.packb(array.tolist())
-
-
-def test_numpy_array_unsupported_dtype() -> None:
-    array = numpy.array([[1, 2], [3, 4]], numpy.csingle)
-    with pytest.raises(ormsgpack.MsgpackEncodeError, match="unsupported format"):
-        ormsgpack.packb(array, option=ormsgpack.OPT_SERIALIZE_NUMPY)
-
-
-def test_numpy_array_dimension_zero() -> None:
-    array = numpy.array(0)
-    assert array.ndim == 0
-    with pytest.raises(ormsgpack.MsgpackEncodeError, match="unsupported format"):
-        ormsgpack.packb(array, option=ormsgpack.OPT_SERIALIZE_NUMPY)
 
 
 @pytest.mark.parametrize(
