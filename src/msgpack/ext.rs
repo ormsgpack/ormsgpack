@@ -74,11 +74,11 @@ where
     let seconds = datetime.unix_timestamp();
     let nanoseconds = datetime.nanosecond();
     if seconds >> 34 == 0 {
-        let value = (i64::from(nanoseconds) << 34) | seconds;
+        let value = (u64::from(nanoseconds) << 34) | seconds as u64;
         if value <= 4294967295 {
             writer.write_all(&(value as u32).to_be_bytes())?;
         } else {
-            writer.write_all(&(value as u64).to_be_bytes())?;
+            writer.write_all(&value.to_be_bytes())?;
         }
     } else {
         writer.write_all(&nanoseconds.to_be_bytes())?;
