@@ -92,66 +92,74 @@ def test_numpy_bool(input_type: Callable[[Sequence[object]], object]) -> None:
     ) == msgpack.packb([True, False])
 
 
-def test_numpy_array_d1_datetime64_years() -> None:
+@pytest.mark.parametrize("multiplier", (1, 2))
+def test_numpy_array_d1_datetime64_years(multiplier: int) -> None:
     assert ormsgpack.packb(
         numpy.array(
             [
-                numpy.datetime64("2021"),
+                numpy.datetime64("2020"),
                 numpy.datetime64("2022"),
             ],
+            dtype=f"M8[{multiplier}Y]",
         ),
         option=ormsgpack.OPT_SERIALIZE_NUMPY,
     ) == msgpack.packb(
         [
-            "2021-01-01T00:00:00",
+            "2020-01-01T00:00:00",
             "2022-01-01T00:00:00",
         ],
     )
 
 
-def test_numpy_array_d1_datetime64_months() -> None:
+@pytest.mark.parametrize("multiplier", (1, 2))
+def test_numpy_array_d1_datetime64_months(multiplier: int) -> None:
     assert ormsgpack.packb(
         numpy.array(
             [
-                numpy.datetime64("1969-12"),
+                numpy.datetime64("1969-11"),
                 numpy.datetime64("2021-01"),
                 numpy.datetime64("2022-01"),
             ],
+            dtype=f"M8[{multiplier}M]",
         ),
         option=ormsgpack.OPT_SERIALIZE_NUMPY,
     ) == msgpack.packb(
         [
-            "1969-12-01T00:00:00",
+            "1969-11-01T00:00:00",
             "2021-01-01T00:00:00",
             "2022-01-01T00:00:00",
         ],
     )
 
 
-def test_numpy_array_d1_datetime64_days() -> None:
+@pytest.mark.parametrize("multiplier", (1, 2))
+def test_numpy_array_d1_datetime64_days(multiplier: int) -> None:
     assert ormsgpack.packb(
         numpy.array(
             [
                 numpy.datetime64("2021-01-01"),
-                numpy.datetime64("2022-01-01"),
+                numpy.datetime64("2022-01-02"),
             ],
+            dtype=f"M8[{multiplier}D]",
         ),
         option=ormsgpack.OPT_SERIALIZE_NUMPY,
     ) == msgpack.packb(
         [
             "2021-01-01T00:00:00",
-            "2022-01-01T00:00:00",
+            "2022-01-02T00:00:00",
         ],
     )
 
 
-def test_numpy_array_d1_datetime64_hours() -> None:
+@pytest.mark.parametrize("multiplier", (1, 2))
+def test_numpy_array_d1_datetime64_hours(multiplier: int) -> None:
     assert ormsgpack.packb(
         numpy.array(
             [
                 numpy.datetime64("2021-01-01T00"),
                 numpy.datetime64("2022-01-01T00"),
             ],
+            dtype=f"M8[{multiplier}h]",
         ),
         option=ormsgpack.OPT_SERIALIZE_NUMPY,
     ) == msgpack.packb(
@@ -162,13 +170,15 @@ def test_numpy_array_d1_datetime64_hours() -> None:
     )
 
 
-def test_numpy_array_d1_datetime64_minutes() -> None:
+@pytest.mark.parametrize("multiplier", (1, 2))
+def test_numpy_array_d1_datetime64_minutes(multiplier: int) -> None:
     assert ormsgpack.packb(
         numpy.array(
             [
                 numpy.datetime64("2021-01-01T00:00"),
                 numpy.datetime64("2022-01-01T00:00"),
             ],
+            dtype=f"M8[{multiplier}m]",
         ),
         option=ormsgpack.OPT_SERIALIZE_NUMPY,
     ) == msgpack.packb(
@@ -179,13 +189,15 @@ def test_numpy_array_d1_datetime64_minutes() -> None:
     )
 
 
-def test_numpy_array_d1_datetime64_seconds() -> None:
+@pytest.mark.parametrize("multiplier", (1, 2))
+def test_numpy_array_d1_datetime64_seconds(multiplier: int) -> None:
     assert ormsgpack.packb(
         numpy.array(
             [
                 numpy.datetime64("2021-01-01T00:00:00"),
                 numpy.datetime64("2022-01-01T00:00:00"),
             ],
+            dtype=f"M8[{multiplier}s]",
         ),
         option=ormsgpack.OPT_SERIALIZE_NUMPY,
     ) == msgpack.packb(
@@ -196,33 +208,58 @@ def test_numpy_array_d1_datetime64_seconds() -> None:
     )
 
 
-def test_numpy_array_d1_datetime64_milliseconds() -> None:
+@pytest.mark.parametrize("multiplier", (1, 2))
+def test_numpy_array_d1_datetime64_milliseconds(multiplier: int) -> None:
     assert ormsgpack.packb(
         numpy.array(
             [
-                numpy.datetime64("1969-12-31T23:59:59.999"),
+                numpy.datetime64("1969-12-31T23:59:59.998"),
                 numpy.datetime64("2021-01-01T00:00:00"),
-                numpy.datetime64("2022-01-01T00:00:00.123"),
+                numpy.datetime64("2022-01-01T00:00:00.122"),
             ],
+            dtype=f"M8[{multiplier}ms]",
         ),
         option=ormsgpack.OPT_SERIALIZE_NUMPY,
     ) == msgpack.packb(
         [
-            "1969-12-31T23:59:59.999000",
+            "1969-12-31T23:59:59.998000",
             "2021-01-01T00:00:00",
-            "2022-01-01T00:00:00.123000",
+            "2022-01-01T00:00:00.122000",
         ],
     )
 
 
-def test_numpy_array_d1_datetime64_microseconds() -> None:
+@pytest.mark.parametrize("multiplier", (1, 2))
+def test_numpy_array_d1_datetime64_microseconds(multiplier: int) -> None:
     assert ormsgpack.packb(
         numpy.array(
             [
-                numpy.datetime64("1969-12-31T23:59:59.999999"),
+                numpy.datetime64("1969-12-31T23:59:59.999998"),
                 numpy.datetime64("2021-01-01T00:00:00"),
                 numpy.datetime64("2022-01-01T00:00:00.123456"),
             ],
+            dtype=f"M8[{multiplier}us]",
+        ),
+        option=ormsgpack.OPT_SERIALIZE_NUMPY,
+    ) == msgpack.packb(
+        [
+            "1969-12-31T23:59:59.999998",
+            "2021-01-01T00:00:00",
+            "2022-01-01T00:00:00.123456",
+        ],
+    )
+
+
+@pytest.mark.parametrize("multiplier", (1, 2))
+def test_numpy_array_d1_datetime64_nanoseconds(multiplier: int) -> None:
+    assert ormsgpack.packb(
+        numpy.array(
+            [
+                numpy.datetime64("1969-12-31T23:59:59.999999998"),
+                numpy.datetime64("2021-01-01T00:00:00"),
+                numpy.datetime64("2022-01-01T00:00:00.123456788"),
+            ],
+            dtype=f"M8[{multiplier}ns]",
         ),
         option=ormsgpack.OPT_SERIALIZE_NUMPY,
     ) == msgpack.packb(
@@ -234,22 +271,30 @@ def test_numpy_array_d1_datetime64_microseconds() -> None:
     )
 
 
-def test_numpy_array_d1_datetime64_nanoseconds() -> None:
+@pytest.mark.parametrize(
+    "input_type",
+    (
+        pytest.param(list, id="scalar"),
+        pytest.param(numpy.array, id="array"),
+    ),
+)
+@pytest.mark.parametrize("multiplier", (2, 4))
+def test_numpy_datetime64_i128_nanoseconds(
+    input_type: Callable[[Sequence[object]], object],
+    multiplier: int,
+) -> None:
+    data = [
+        numpy.datetime64(2**63 // multiplier, ("ns", multiplier)),
+        numpy.datetime64(-(2**63) // multiplier, ("ns", multiplier)),
+    ]
     assert ormsgpack.packb(
-        numpy.array(
-            [
-                numpy.datetime64("1969-12-31T23:59:59.999999999"),
-                numpy.datetime64("2021-01-01T00:00:00"),
-                numpy.datetime64("2022-01-01T00:00:00.123456789"),
-            ],
-        ),
+        input_type(data),
         option=ormsgpack.OPT_SERIALIZE_NUMPY,
     ) == msgpack.packb(
         [
-            "1969-12-31T23:59:59.999999",
-            "2021-01-01T00:00:00",
-            "2022-01-01T00:00:00.123456",
-        ],
+            "2262-04-11T23:47:16.854775",
+            "1677-09-21T00:12:43.145224",
+        ]
     )
 
 
@@ -312,30 +357,33 @@ def test_numpy_array_dimensions(
     assert ormsgpack.unpackb(packed) == value
 
 
-def test_numpy_datetime64() -> None:
+@pytest.mark.parametrize("multiplier", (1, 2))
+def test_numpy_datetime64(multiplier: int) -> None:
     data = [
-        numpy.datetime64("2021"),
-        numpy.datetime64("2021-01"),
-        numpy.datetime64("2021-01-01"),
-        numpy.datetime64("2021-01-01T00"),
-        numpy.datetime64("2021-01-01T00:00"),
-        numpy.datetime64("2021-01-01T00:00:00"),
-        numpy.datetime64("2021-01-01T00:00:00.123"),
-        numpy.datetime64("2021-01-01T00:00:00.123456"),
-        numpy.datetime64("2021-01-01T00:00:00.123456789"),
+        numpy.datetime64("2020", ("Y", multiplier)),
+        numpy.datetime64("2021-01", ("M", multiplier)),
+        numpy.datetime64("2021-01-07", ("W", multiplier)),
+        numpy.datetime64("2021-01-01", ("D", multiplier)),
+        numpy.datetime64("2021-01-01T00", ("h", multiplier)),
+        numpy.datetime64("2021-01-01T00:00", ("m", multiplier)),
+        numpy.datetime64("2021-01-01T00:00:00", ("s", multiplier)),
+        numpy.datetime64("2021-01-01T00:00:00.122", ("ms", multiplier)),
+        numpy.datetime64("2021-01-01T00:00:00.123456", ("us", multiplier)),
+        numpy.datetime64("2021-01-01T00:00:00.123456788", ("ns", multiplier)),
     ]
     assert ormsgpack.packb(
         data,
         option=ormsgpack.OPT_SERIALIZE_NUMPY,
     ) == msgpack.packb(
         [
+            "2020-01-01T00:00:00",
+            "2021-01-01T00:00:00",
+            "2021-01-07T00:00:00",
             "2021-01-01T00:00:00",
             "2021-01-01T00:00:00",
             "2021-01-01T00:00:00",
             "2021-01-01T00:00:00",
-            "2021-01-01T00:00:00",
-            "2021-01-01T00:00:00",
-            "2021-01-01T00:00:00.123000",
+            "2021-01-01T00:00:00.122000",
             "2021-01-01T00:00:00.123456",
             "2021-01-01T00:00:00.123456",
         ],
@@ -437,23 +485,34 @@ def test_numpy_datetime64_omit_microseconds() -> None:
 @pytest.mark.filterwarnings(
     "ignore:The 'generic' unit for NumPy timedelta is deprecated:DeprecationWarning"
 )
-def test_numpy_datetime64_unsupported_unit() -> None:
+@pytest.mark.parametrize(
+    "date",
+    (
+        "1970-01-01T00:00:00.000000000001",
+        "1970-01-01T00:00:00.000000000000001",
+        "1970-01-01T00:00:00.000000000000000001",
+        "NaT",
+    ),
+)
+def test_numpy_datetime64_unsupported_unit(date: str) -> None:
+    value = numpy.datetime64(date)
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(
-            numpy.datetime64("2022-01-01T00:00:00.123456789123"),
+            value,
             option=ormsgpack.OPT_SERIALIZE_NUMPY,
         )
 
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(
-            numpy.datetime64("NaT"),
+            numpy.array([value]),
             option=ormsgpack.OPT_SERIALIZE_NUMPY,
         )
 
 
 @pytest.mark.parametrize("unit", ("Y", "M", "W", "D", "h", "m", "s", "ms", "us"))
-def test_numpy_datetime64_unrepresentable(unit: DatetimeUnit) -> None:
-    value = numpy.datetime64(numpy.iinfo(numpy.int64).max, unit)
+@pytest.mark.parametrize("multiplier", (1, 2))
+def test_numpy_datetime64_unrepresentable(unit: DatetimeUnit, multiplier: int) -> None:
+    value = numpy.datetime64(numpy.iinfo(numpy.int64).max, (unit, multiplier))
 
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(value, option=ormsgpack.OPT_SERIALIZE_NUMPY)
@@ -463,8 +522,9 @@ def test_numpy_datetime64_unrepresentable(unit: DatetimeUnit) -> None:
 
 
 @pytest.mark.parametrize("unit", ("Y", "M", "W", "D", "h", "m", "s", "ms", "us", "ns"))
-def test_numpy_datetime64_nat(unit: DatetimeUnit) -> None:
-    value = numpy.datetime64("NaT", unit)
+@pytest.mark.parametrize("multiplier", (1, 2))
+def test_numpy_datetime64_nat(unit: DatetimeUnit, multiplier: int) -> None:
+    value = numpy.datetime64("NaT", (unit, multiplier))
 
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(value, option=ormsgpack.OPT_SERIALIZE_NUMPY)
@@ -473,10 +533,15 @@ def test_numpy_datetime64_nat(unit: DatetimeUnit) -> None:
         ormsgpack.packb(numpy.array([value]), option=ormsgpack.OPT_SERIALIZE_NUMPY)
 
 
-@pytest.mark.parametrize("year", ("-1", "10000"))
-def test_numpy_datetime64_year_out_of_range(year: str) -> None:
-    value = numpy.datetime64(year)
-
+@pytest.mark.parametrize(
+    "value",
+    (
+        numpy.datetime64("-1"),
+        numpy.datetime64("10000"),
+        numpy.datetime64(numpy.iinfo(numpy.int64).max, ("ns", 100)),
+    ),
+)
+def test_numpy_datetime64_year_out_of_range(value: numpy.datetime64) -> None:
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(value, option=ormsgpack.OPT_SERIALIZE_NUMPY)
 
@@ -485,3 +550,14 @@ def test_numpy_datetime64_year_out_of_range(year: str) -> None:
 
     with pytest.raises(ormsgpack.MsgpackEncodeError):
         ormsgpack.packb(numpy.array([[value]]), option=ormsgpack.OPT_SERIALIZE_NUMPY)
+
+
+def test_numpy_datetime64_negative_multiplier() -> None:
+    value = numpy.int64(1).view(numpy.dtype("M8[2147483647s/2]"))
+    assert numpy.datetime_data(value.dtype)[1] < 0
+
+    with pytest.raises(ormsgpack.MsgpackEncodeError):
+        ormsgpack.packb(value, option=ormsgpack.OPT_SERIALIZE_NUMPY)
+
+    with pytest.raises(ormsgpack.MsgpackEncodeError):
+        ormsgpack.packb(numpy.array([value]), option=ormsgpack.OPT_SERIALIZE_NUMPY)
