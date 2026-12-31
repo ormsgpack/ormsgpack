@@ -9,6 +9,8 @@ pub const fn cold_path() {}
 pub const fn unlikely(b: bool) -> bool {
     if b {
         cold_path();
+        true
+    } else {
+        false
     }
-    b
 }
