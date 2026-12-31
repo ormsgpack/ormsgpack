@@ -3,7 +3,7 @@ use crate::opt::*;
 use crate::serialize::datetimelike::NaiveDateTime;
 use pyo3::ffi::{PyObject, Py_intptr_t};
 use pyo3::prelude::*;
-use pyo3::types::{PyCapsule, PyList, PyString, PyTuple};
+use pyo3::types::{PyCapsule, PyString};
 use serde::ser::{Serialize, SerializeSeq, Serializer};
 use std::os::raw::{c_char, c_int, c_void};
 use std::sync::OnceLock;
@@ -38,6 +38,7 @@ pub struct NumpyTypes {
     pub uint32: Py<PyAny>,
     pub uint64: Py<PyAny>,
     pub ndarray: Py<PyAny>,
+    datetime_data: Py<PyAny>,
 }
 
 impl NumpyTypes {
@@ -63,6 +64,7 @@ impl NumpyTypes {
             uint32: numpy.getattr("uint32")?.unbind(),
             uint64: numpy.getattr("uint64")?.unbind(),
             ndarray: numpy.getattr("ndarray")?.unbind(),
+            datetime_data: numpy.getattr("datetime_data")?.unbind(),
         }))
     }
 }
@@ -70,7 +72,6 @@ impl NumpyTypes {
 pub struct State {
     types: OnceLock<Option<NumpyTypes>>,
     array_struct_str: Py<PyString>,
-    descr_str: Py<PyString>,
     dtype_str: Py<PyString>,
 }
 
@@ -80,7 +81,6 @@ impl State {
         Self {
             types: OnceLock::new(),
             array_struct_str: PyString::intern(py, "__array_struct__").unbind(),
-            descr_str: PyString::intern(py, "descr").unbind(),
             dtype_str: PyString::intern(py, "dtype").unbind(),
         }
     }
@@ -94,31 +94,10 @@ impl State {
     }
 }
 
-/// Get the dtype description of a numpy scalar or array.
-///
-/// We cannot use the `descr` field of `__array_struct__` because numpy does
-/// not populate it for datetime64 arrays; see
-/// https://github.com/numpy/numpy/issues/5350.
-fn get_dtype_descr<'py>(
-    obj: Borrowed<'_, 'py, PyAny>,
-    state: &State,
-) -> Option<Bound<'py, PyString>> {
-    let dtype = obj.getattr(state.dtype_str.bind_borrowed(obj.py())).ok()?;
-    let descr = dtype
-        .getattr(state.descr_str.bind_borrowed(obj.py()))
-        .ok()
-        .and_then(cast_into_exact::<PyList>)?;
-    let item = descr
-        .get_item(0)
-        .ok()
-        .and_then(cast_into_exact::<PyTuple>)?;
-    item.get_item(1).ok().and_then(cast_into_exact::<PyString>)
-}
-
 #[derive(Clone, Copy)]
 enum ItemType {
     BOOL,
-    DATETIME64(NumpyDatetimeUnit),
+    DATETIME64(NumpyDatetimeMetadata),
     F16,
     F32,
     F64,
@@ -141,9 +120,8 @@ impl ItemType {
         match unsafe { ((*array).typekind, (*array).itemsize) } {
             (098, 1) => Some(ItemType::BOOL),
             (077, 8) => {
-                let descr = get_dtype_descr(obj, state)?;
-                let unit = NumpyDatetimeUnit::from_str(descr.as_borrowed());
-                Some(ItemType::DATETIME64(unit))
+                let metadata = NumpyDatetimeMetadata::new(obj, state)?;
+                Some(ItemType::DATETIME64(metadata))
             }
             (102, 2) => Some(ItemType::F16),
             (102, 4) => Some(ItemType::F32),
@@ -164,6 +142,7 @@ impl ItemType {
 pub enum NumpyArrayError {
     Malformed,
     UnsupportedFormat,
+    UnsupportedDatetimeDtype,
 }
 
 impl std::fmt::Display for NumpyArrayError {
@@ -174,6 +153,9 @@ impl std::fmt::Display for NumpyArrayError {
             Self::UnsupportedFormat => f.write_str(
                 "numpy array has an unsupported format; use ndarray.tolist() in default",
             ),
+            Self::UnsupportedDatetimeDtype => {
+                f.write_str("numpy array has an unsupported datetime64 dtype")
+            }
         }
     }
 }
@@ -201,12 +183,13 @@ impl Serialize for NumpyArrayData {
                     seq.serialize_element(&value).unwrap();
                 }
             }
-            ItemType::DATETIME64(unit) => {
+            ItemType::DATETIME64(metadata) => {
                 let slice: &[i64] =
                     unsafe { std::slice::from_raw_parts(self.data.cast::<i64>(), self.len) };
-                let convert = unit.converter().map_err(serde::ser::Error::custom)?;
                 for &each in slice.iter() {
-                    let value = convert(each, self.opts).map_err(serde::ser::Error::custom)?;
+                    let value = metadata
+                        .convert(each, self.opts)
+                        .map_err(serde::ser::Error::custom)?;
                     seq.serialize_element(&value)?;
                 }
             }
@@ -370,6 +353,7 @@ impl<'py> NumpyArray<'py> {
                 return Err(NumpyArrayError::UnsupportedFormat);
             }
             match ItemType::find(array, obj, state) {
+                None if (*array).typekind == 077 => Err(NumpyArrayError::UnsupportedDatetimeDtype),
                 None => Err(NumpyArrayError::UnsupportedFormat),
                 Some(kind) => {
                     let root = if num_dimensions > 1 {
@@ -443,13 +427,12 @@ impl Serialize for NumpyArray<'_> {
     }
 }
 
-/// This mimicks the units supported by numpy's datetime64 type.
+/// Supported numpy.datetime64 units.
 ///
 /// See
 /// https://github.com/numpy/numpy/blob/v1.26.4/numpy/core/include/numpy/ndarraytypes.h#L244-L258
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum NumpyDatetimeUnit {
-    NaT,
     Years,
     Months,
     Weeks,
@@ -460,16 +443,11 @@ enum NumpyDatetimeUnit {
     Milliseconds,
     Microseconds,
     Nanoseconds,
-    Picoseconds,
-    Femtoseconds,
-    Attoseconds,
-    Generic,
 }
 
 impl std::fmt::Display for NumpyDatetimeUnit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let unit = match self {
-            Self::NaT => "NaT",
             Self::Years => "years",
             Self::Months => "months",
             Self::Weeks => "weeks",
@@ -480,27 +458,39 @@ impl std::fmt::Display for NumpyDatetimeUnit {
             Self::Milliseconds => "milliseconds",
             Self::Microseconds => "microseconds",
             Self::Nanoseconds => "nanoseconds",
-            Self::Picoseconds => "picoseconds",
-            Self::Femtoseconds => "femtoseconds",
-            Self::Attoseconds => "attoseconds",
-            Self::Generic => "generic",
         };
         write!(f, "{unit}")
     }
 }
 
 enum NumpyDateTimeError {
-    UnsupportedUnit(NumpyDatetimeUnit),
-    Unrepresentable { unit: NumpyDatetimeUnit, val: i64 },
+    Unrepresentable {
+        unit: NumpyDatetimeUnit,
+        val: i64,
+    },
+    UnrepresentableScaled {
+        unit: NumpyDatetimeUnit,
+        val: i64,
+        multiplier: i32,
+    },
     NaT,
 }
 
 impl std::fmt::Display for NumpyDateTimeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::UnsupportedUnit(unit) => write!(f, "unsupported numpy.datetime64 unit: {unit}"),
             Self::Unrepresentable { unit, val } => {
                 write!(f, "unrepresentable numpy.datetime64: {val} {unit}")
+            }
+            Self::UnrepresentableScaled {
+                unit,
+                val,
+                multiplier,
+            } => {
+                write!(
+                    f,
+                    "unrepresentable numpy.datetime64: {val} * {multiplier} {unit}"
+                )
             }
             Self::NaT => write!(f, "unrepresentable numpy.datetime64: NaT"),
         }
@@ -510,15 +500,10 @@ impl std::fmt::Display for NumpyDateTimeError {
 type NumpyDatetimeConverter = fn(i64, Opt) -> Result<NaiveDateTime, NumpyDateTimeError>;
 
 impl NumpyDatetimeUnit {
-    fn from_str(obj: Borrowed<'_, '_, PyString>) -> Self {
-        let uni = unicode_to_str(obj).unwrap();
-
-        if uni.len() < 5 {
-            return Self::NaT;
-        }
+    fn from_str(name: &str) -> Option<Self> {
         // unit descriptions are found at
         // https://github.com/numpy/numpy/blob/v1.26.4/numpy/core/src/multiarray/datetime.c#L81-L98
-        match &uni[4..uni.len() - 1] {
+        Some(match name {
             "Y" => Self::Years,
             "M" => Self::Months,
             "W" => Self::Weeks,
@@ -529,19 +514,8 @@ impl NumpyDatetimeUnit {
             "ms" => Self::Milliseconds,
             "us" => Self::Microseconds,
             "ns" => Self::Nanoseconds,
-            "ps" => Self::Picoseconds,
-            "fs" => Self::Femtoseconds,
-            "as" => Self::Attoseconds,
-            "generic" => Self::Generic,
-            _ => unreachable!(),
-        }
-    }
-
-    /// Return a `NaiveDateTime` for a value with this unit.
-    ///
-    /// Returns an `Err(NumpyDateTimeError)` if the value is invalid for this unit.
-    fn datetime(&self, val: i64, opts: Opt) -> Result<NaiveDateTime, NumpyDateTimeError> {
-        self.converter()?(val, opts)
+            _ => return None,
+        })
     }
 
     fn check_nat(val: i64) -> Result<(), NumpyDateTimeError> {
@@ -679,19 +653,78 @@ impl NumpyDatetimeUnit {
         Ok(NaiveDateTime { dt, opts })
     }
 
-    fn converter(&self) -> Result<NumpyDatetimeConverter, NumpyDateTimeError> {
+    fn converter(&self) -> NumpyDatetimeConverter {
         match self {
-            Self::Years => Ok(Self::datetime_from_years),
-            Self::Months => Ok(Self::datetime_from_months),
-            Self::Weeks => Ok(Self::datetime_from_weeks),
-            Self::Days => Ok(Self::datetime_from_days),
-            Self::Hours => Ok(Self::datetime_from_hours),
-            Self::Minutes => Ok(Self::datetime_from_minutes),
-            Self::Seconds => Ok(Self::datetime_from_seconds),
-            Self::Milliseconds => Ok(Self::datetime_from_milliseconds),
-            Self::Microseconds => Ok(Self::datetime_from_microseconds),
-            Self::Nanoseconds => Ok(Self::datetime_from_nanoseconds),
-            _ => Err(NumpyDateTimeError::UnsupportedUnit(*self)),
+            Self::Years => Self::datetime_from_years,
+            Self::Months => Self::datetime_from_months,
+            Self::Weeks => Self::datetime_from_weeks,
+            Self::Days => Self::datetime_from_days,
+            Self::Hours => Self::datetime_from_hours,
+            Self::Minutes => Self::datetime_from_minutes,
+            Self::Seconds => Self::datetime_from_seconds,
+            Self::Milliseconds => Self::datetime_from_milliseconds,
+            Self::Microseconds => Self::datetime_from_microseconds,
+            Self::Nanoseconds => Self::datetime_from_nanoseconds,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct NumpyDatetimeMetadata {
+    unit: NumpyDatetimeUnit,
+    multiplier: i32,
+    converter: NumpyDatetimeConverter,
+}
+
+impl NumpyDatetimeMetadata {
+    fn new(obj: Borrowed<'_, '_, PyAny>, state: &State) -> Option<Self> {
+        let py = obj.py();
+        let types = state.types.get()?.as_ref()?;
+        let dtype = obj.getattr(state.dtype_str.bind_borrowed(py)).ok()?;
+        let (name, multiplier) = types
+            .datetime_data
+            .bind(py)
+            .call1((dtype,))
+            .ok()?
+            .extract::<(Bound<'_, PyString>, i32)>()
+            .ok()?;
+        if multiplier < 0 {
+            return None;
+        }
+        let name = unicode_to_str(name.as_borrowed()).ok()?;
+        let unit = NumpyDatetimeUnit::from_str(name)?;
+        Some(Self {
+            unit,
+            multiplier,
+            converter: unit.converter(),
+        })
+    }
+
+    fn convert(&self, val: i64, opts: Opt) -> Result<NaiveDateTime, NumpyDateTimeError> {
+        let convert = self.converter;
+        let unit = self.unit;
+        let multiplier = i64::from(self.multiplier);
+        if multiplier == 1 {
+            return convert(val, opts);
+        }
+        NumpyDatetimeUnit::check_nat(val)?;
+        if let Some(scaled) = val.checked_mul(multiplier).filter(|&v| v != i64::MIN) {
+            convert(scaled, opts)
+        } else if unit == NumpyDatetimeUnit::Nanoseconds {
+            let dt = time::Timestamp::from_nanoseconds(i128::from(val) * i128::from(multiplier))
+                .map(time::Timestamp::to_utc)
+                .map_err(|_| NumpyDateTimeError::UnrepresentableScaled {
+                    unit,
+                    val,
+                    multiplier: self.multiplier,
+                })?;
+            Ok(NaiveDateTime { dt, opts })
+        } else {
+            Err(NumpyDateTimeError::UnrepresentableScaled {
+                unit,
+                val,
+                multiplier: self.multiplier,
+            })
         }
     }
 }
@@ -783,12 +816,11 @@ impl Serialize for NumpyDatetime64<'_, '_> {
     where
         S: Serializer,
     {
-        let Some(descr) = get_dtype_descr(self.obj, self.state) else {
-            return Err(serde::ser::Error::custom("numpy object is malformed"));
-        };
-        let unit = NumpyDatetimeUnit::from_str(descr.as_borrowed());
+        let metadata = NumpyDatetimeMetadata::new(self.obj, self.state)
+            .ok_or_else(|| serde::ser::Error::custom("unsupported datetime64 dtype"))?;
         let value = unsafe { (*self.obj.as_ptr().cast::<NumpyDatetime64Object>()).value };
-        unit.datetime(value, self.opts)
+        metadata
+            .convert(value, self.opts)
             .map_err(serde::ser::Error::custom)?
             .serialize(serializer)
     }
