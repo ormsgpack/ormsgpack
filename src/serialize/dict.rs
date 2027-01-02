@@ -4,6 +4,7 @@ use crate::exc::*;
 use crate::ffi::*;
 use crate::opt::*;
 use crate::serialize::serializer::*;
+use crate::serialize::str::str_to_cow;
 use crate::serialize::{Context, DictKeyContext};
 use crate::util::unlikely;
 use pyo3::prelude::*;
@@ -11,6 +12,7 @@ use pyo3::sync::critical_section::with_critical_section;
 use pyo3::types::{PyDict, PyString};
 use serde::ser::{Serialize, SerializeMap, Serializer};
 use smallvec::SmallVec;
+use std::borrow::Cow;
 
 pub struct Dict<'a, 'py> {
     obj: Borrowed<'a, 'py, PyDict>,
@@ -75,9 +77,10 @@ impl<'a, 'py> Dict<'a, 'py> {
             let Some(key) = cast_exact::<PyString>(key) else {
                 return Err(serde::ser::Error::custom(KEY_MUST_BE_STR));
             };
-            let key_as_str = unicode_to_str(key).map_err(serde::ser::Error::custom)?;
+            let key_as_str =
+                str_to_cow(key, self.context.opts).map_err(serde::ser::Error::custom)?;
             let pyvalue = PyObject::new(value, self.context);
-            map.serialize_key(key_as_str).unwrap();
+            map.serialize_key(&*key_as_str).unwrap();
             map.serialize_value(&pyvalue)?;
         }
         map.end()
@@ -89,22 +92,23 @@ impl<'a, 'py> Dict<'a, 'py> {
         S: Serializer,
     {
         let len = self.obj.len();
-        let mut items: SmallVec<[(&str, Borrowed<'a, 'py, PyAny>); 8]> =
+        let mut items: SmallVec<[(Cow<'a, str>, Borrowed<'a, 'py, PyAny>); 8]> =
             SmallVec::with_capacity(len);
         for (key, value) in PyDictIter::new(self.obj) {
             let Some(key) = cast_exact::<PyString>(key) else {
                 return Err(serde::ser::Error::custom(KEY_MUST_BE_STR));
             };
-            let key_as_str = unicode_to_str(key).map_err(serde::ser::Error::custom)?;
+            let key_as_str =
+                str_to_cow(key, self.context.opts).map_err(serde::ser::Error::custom)?;
             items.push((key_as_str, value));
         }
 
-        items.sort_unstable_by(|a, b| a.0.cmp(b.0));
+        items.sort_unstable_by(|a, b| a.0.cmp(&b.0));
 
         let mut map = serializer.serialize_map(Some(len))?;
         for (key, val) in items.iter() {
             let pyvalue = PyObject::new(*val, self.context);
-            map.serialize_key(key).unwrap();
+            map.serialize_key(&**key).unwrap();
             map.serialize_value(&pyvalue)?;
         }
         map.end()
@@ -119,8 +123,9 @@ impl<'a, 'py> Dict<'a, 'py> {
         let mut map = serializer.serialize_map(Some(len))?;
         for (key, value) in PyDictIter::new(self.obj) {
             if let Some(key) = cast_exact::<PyString>(key) {
-                let key_as_str = unicode_to_str(key).map_err(serde::ser::Error::custom)?;
-                map.serialize_entry(key_as_str, &PyObject::new(value, self.context))?;
+                let key_as_str =
+                    str_to_cow(key, self.context.opts).map_err(serde::ser::Error::custom)?;
+                map.serialize_entry(&*key_as_str, &PyObject::new(value, self.context))?;
             } else {
                 map.serialize_entry(
                     &DictKey::new(
