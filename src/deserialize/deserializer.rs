@@ -37,9 +37,13 @@ fn deserialize_slice<'a, 'py>(
     opts: Opt,
 ) -> PyResult<Bound<'py, PyAny>> {
     let mut deserializer = Deserializer::new(py, contents, state, ext_hook, opts);
-    deserializer
+    let value = deserializer
         .deserialize()
-        .map_err(|e| e.into_pyerr(py, state))
+        .map_err(|e| e.into_pyerr(py, state))?;
+    if unlikely(!deserializer.data.eof()) {
+        return Err(Error::InvalidValue.into_pyerr(py, state));
+    }
+    Ok(value)
 }
 
 pub fn deserialize<'a, 'py>(
